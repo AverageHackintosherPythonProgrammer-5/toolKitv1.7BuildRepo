@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from python_port.unattend import (
-    LocalAccount, UnattendConfig, generate_unattend, load_config, write_unattend
+    LocalAccount, UnattendConfig, generate_unattend, import_unattend, load_config, save_config_json, write_unattend
 )
 
 
@@ -55,6 +55,33 @@ class UnattendTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Refusing to overwrite"):
                 write_unattend(UnattendConfig(accept_eula=False), target)
             self.assertIn("<AcceptEula>true</AcceptEula>", target.read_text(encoding="utf-8"))
+
+
+    def test_xml_import_round_trip(self):
+        original = UnattendConfig(
+            architecture="both",
+            accept_eula=True,
+            computer_name="PORT-TEST",
+            time_zone="Egypt Standard Time",
+            owner="Owner",
+            network_location="Home",
+            hide_wireless_setup=True,
+            local_accounts=[LocalAccount("Tech", "pw", "Technician", "Users", "Test account")],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            xml_path = Path(tmp) / "Autounattend.xml"
+            json_path = Path(tmp) / "settings.json"
+            write_unattend(original, xml_path)
+            imported = import_unattend(xml_path)
+            self.assertEqual(imported.architecture, "both")
+            self.assertTrue(imported.accept_eula)
+            self.assertEqual(imported.computer_name, "PORT-TEST")
+            self.assertEqual(imported.time_zone, "Egypt Standard Time")
+            self.assertEqual(imported.local_accounts[0].username, "Tech")
+            self.assertEqual(imported.local_accounts[0].password, "pw")
+            save_config_json(imported, json_path)
+            reloaded = load_config(json_path)
+            self.assertEqual(reloaded.local_accounts[0].display_name, "Technician")
 
     def test_load_json_config(self):
         with tempfile.TemporaryDirectory() as tmp:
