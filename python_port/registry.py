@@ -1,16 +1,12 @@
-"""Offline registry hive helpers with backups before write operations."""
+"""Offline registry hive helpers with binary backups before write operations."""
 from __future__ import annotations
 
 import contextlib
-import re
 import uuid
 from pathlib import Path
 from typing import Iterator
 
 from .windows import ToolkitError, is_admin, require_windows, run_command
-
-
-_HIVE_NAME = re.compile(r"^WTK_[A-F0-9]{8}$")
 
 
 def _require_admin() -> None:
@@ -25,7 +21,7 @@ def _reg(*args: str, check: bool = True) -> str:
 
 @contextlib.contextmanager
 def loaded_hive(hive_file: str | Path) -> Iterator[str]:
-    """Load a SOFTWARE/SYSTEM hive under a unique HKLM subkey and always unload it."""
+    """Load a recognized offline Windows hive under a unique HKLM subkey."""
     _require_admin()
     hive = Path(hive_file).expanduser().resolve()
     if not hive.is_file():
@@ -54,6 +50,16 @@ def query_offline_hive(hive_file: str | Path, subkey: str = "") -> str:
         return _reg("query", _mounted_key(root, subkey))
 
 
+def _backup_hive(root: str, backup_file: str | Path) -> Path:
+    backup = Path(backup_file).expanduser().resolve()
+    if backup.exists() or not backup.parent.is_dir() or backup.suffix.lower() != ".hiv":
+        raise ToolkitError("Backup must be a new .hiv file in an existing directory.")
+    # reg save captures a consistent binary hive snapshot, including recovery
+    # performed by reg load, unlike exporting a partial .reg text representation.
+    _reg("save", root, str(backup), "/y")
+    return backup
+
+
 def set_offline_value(hive_file: str | Path, subkey: str, value_name: str,
                       value_data: str, *, value_type: str = "REG_SZ",
                       backup_file: str | Path, confirmed: bool = False) -> str:
@@ -64,15 +70,11 @@ def set_offline_value(hive_file: str | Path, subkey: str, value_name: str,
         raise ToolkitError(f"Unsupported registry type: {value_type}")
     if not value_name or any(ch in value_name for ch in "\r\n\0"):
         raise ToolkitError("A valid registry value name is required.")
-    backup = Path(backup_file).expanduser().resolve()
-    if backup.exists() or not backup.parent.is_dir() or backup.suffix.lower() != ".reg":
-        raise ToolkitError("Backup must be a new .reg file in an existing directory.")
     with loaded_hive(hive_file) as root:
-        key = _mounted_key(root, subkey)
-        _reg("export", root, str(backup), "/y")
-        _reg("add", key, "/v", value_name, "/t", value_type.upper(),
-             "/d", value_data, "/f")
-    return f"Registry value updated. Backup saved to {backup}"
+        backup = _backup_hive(root, backup_file)
+        _reg("add", _mounted_key(root, subkey), "/v", value_name,
+             "/t", value_type.upper(), "/d", value_data, "/f")
+    return f"Registry value updated. Binary hive backup saved to {backup}"
 
 
 def delete_offline_value(hive_file: str | Path, subkey: str, value_name: str,
@@ -82,11 +84,7 @@ def delete_offline_value(hive_file: str | Path, subkey: str, value_name: str,
         raise ToolkitError("Registry writes require the explicit --yes confirmation flag.")
     if not value_name or any(ch in value_name for ch in "\r\n\0"):
         raise ToolkitError("A valid registry value name is required.")
-    backup = Path(backup_file).expanduser().resolve()
-    if backup.exists() or not backup.parent.is_dir() or backup.suffix.lower() != ".reg":
-        raise ToolkitError("Backup must be a new .reg file in an existing directory.")
     with loaded_hive(hive_file) as root:
-        key = _mounted_key(root, subkey)
-        _reg("export", root, str(backup), "/y")
-        _reg("delete", key, "/v", value_name, "/f")
-    return f"Registry value deleted. Backup saved to {backup}"
+        backup = _backup_hive(root, backup_file)
+        _reg("delete", _mounted_key(root, subkey), "/v", value_name, "/f")
+    return f"Registry value deleted. Binary hive backup saved to {backup}"
