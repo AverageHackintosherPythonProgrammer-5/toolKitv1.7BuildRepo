@@ -1,0 +1,32 @@
+name: Build WinToolkit Python
+
+on:
+  push:
+    branches:
+      - release-v0.3.1
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install build frontend
+        run: python -m pip install --upgrade build
+
+      - name: Build wheel and source archive
+        run: python -m build
+
+      - name: Upload Python build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wintoolkit-python-v0.3.1
+          path: dist/*
+          if-no-files-found: error
