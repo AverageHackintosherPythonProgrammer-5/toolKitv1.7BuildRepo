@@ -5,9 +5,9 @@ from python_port.customizations import customization_catalog
 
 
 class CustomizationCatalogTests(unittest.TestCase):
-    def test_catalog_has_35_unique_options(self):
+    def test_catalog_has_at_least_200_unique_options(self):
         items = customization_catalog()
-        self.assertEqual(len(items), 35)
+        self.assertGreaterEqual(len(items), 200)
         ids = [item["id"] for item in items]
         self.assertEqual(len(ids), len(set(ids)))
 
