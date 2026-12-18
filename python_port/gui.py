@@ -13,6 +13,7 @@ from typing import Callable
 
 from . import __version__
 from .components import change_feature, list_features, list_packages, remove_package
+from .customizations import apply_customizations, customization_catalog
 from .drivers import add_driver, list_devices, list_driver_packages, remove_driver
 from .images import export_image, image_info, list_mounted_images, mount_image, unmount_image
 from .iso import create_iso
@@ -41,6 +42,7 @@ class ToolkitGUI:
         ttk.Label(root, textvariable=self.status, anchor="w").pack(fill="x", padx=12, pady=(0, 8))
 
         self._dashboard()
+        self._customize()
         self._images()
         self._drivers()
         self._updates()
@@ -139,6 +141,133 @@ class ToolkitGUI:
             "operations that modify Windows, drivers, registry hives, or mounted images.\n\n"
             "Read each confirmation carefully. Image unmounts must explicitly commit or discard."
         ), justify="left").pack(anchor="w", pady=18)
+
+
+    def _customize(self) -> None:
+        frame = self._tab("Customize Windows")
+        ttk.Label(frame, text="Offline Windows customizer", font=("Segoe UI", 17, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=(
+            "Choose a mounted Windows folder, select the tweaks you want, then press START. "
+            "Only checked items run. Registry hives are backed up first. This does not customize your running Windows."
+        ), wraplength=900).pack(anchor="w", pady=(4, 10))
+
+        path_row = ttk.Frame(frame)
+        path_row.pack(fill="x", pady=4)
+        ttk.Label(path_row, text="Mounted Windows image root").pack(side="left", padx=(0, 8))
+        self.custom_image = tk.StringVar()
+        ttk.Entry(path_row, textvariable=self.custom_image).pack(side="left", fill="x", expand=True)
+        def browse_image() -> None:
+            value = filedialog.askdirectory(parent=self.root, title="Select mounted Windows image root")
+            if value:
+                self.custom_image.set(value)
+        ttk.Button(path_row, text="Browse...", command=browse_image).pack(side="left", padx=6)
+
+        wallpaper_row = ttk.Frame(frame)
+        wallpaper_row.pack(fill="x", pady=4)
+        ttk.Label(wallpaper_row, text="Windows 7 logon JPG (optional)").pack(side="left", padx=(0, 8))
+        self.custom_wallpaper = tk.StringVar()
+        ttk.Entry(wallpaper_row, textvariable=self.custom_wallpaper).pack(side="left", fill="x", expand=True)
+        def browse_wallpaper() -> None:
+            value = filedialog.askopenfilename(parent=self.root, title="Choose Windows 7 logon wallpaper",
+                                               filetypes=[("JPEG images", "*.jpg *.jpeg")])
+            if value:
+                self.custom_wallpaper.set(value)
+        ttk.Button(wallpaper_row, text="Browse...", command=browse_wallpaper).pack(side="left", padx=6)
+
+        mode_row = ttk.Frame(frame)
+        mode_row.pack(fill="x", pady=5)
+        ttk.Label(mode_row, text="Run mode:").pack(side="left", padx=(0, 8))
+        self.custom_debug = tk.StringVar(value="normal")
+        ttk.Radiobutton(mode_row, text="Normal (default)", variable=self.custom_debug, value="normal").pack(side="left")
+        ttk.Radiobutton(mode_row, text="Debug / verbose", variable=self.custom_debug, value="debug").pack(side="left", padx=10)
+
+        ttk.Label(frame, text="Select customizations (35 available)", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(8, 3))
+        list_outer = ttk.Frame(frame)
+        list_outer.pack(fill="both", expand=True)
+        canvas = tk.Canvas(list_outer, highlightthickness=0, height=280)
+        scrollbar = ttk.Scrollbar(list_outer, orient="vertical", command=canvas.yview)
+        choices = ttk.Frame(canvas)
+        choices.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=choices, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.custom_choices: dict[str, tk.BooleanVar] = {}
+        for index, item in enumerate(customization_catalog()):
+            variable = tk.BooleanVar(value=False)
+            self.custom_choices[item["id"]] = variable
+            label = f'{index + 1:02d}. {item["label"]}  [{item["scope"]}]'
+            ttk.Checkbutton(choices, text=label, variable=variable).grid(row=index, column=0, sticky="w", padx=6, pady=2)
+
+        action_row = ttk.Frame(frame)
+        action_row.pack(fill="x", pady=(8, 4))
+        self.custom_start = tk.Button(action_row, text="START", command=self._start_customizations,
+                                      bg="#188038", fg="white", activebackground="#146c2e",
+                                      activeforeground="white", font=("Segoe UI", 11, "bold"),
+                                      relief="flat", padx=24, pady=8)
+        self.custom_start.pack(side="left")
+        ttk.Button(action_row, text="Select all", command=lambda: [v.set(True) for v in self.custom_choices.values()]).pack(side="left", padx=8)
+        ttk.Button(action_row, text="Clear selection", command=lambda: [v.set(False) for v in self.custom_choices.values()]).pack(side="left")
+        self.custom_state = tk.StringVar(value="Ready — no changes have been applied.")
+        ttk.Label(frame, textvariable=self.custom_state, wraplength=900).pack(anchor="w", pady=4)
+
+    def _start_customizations(self) -> None:
+        image_root = self.custom_image.get().strip()
+        wallpaper = self.custom_wallpaper.get().strip() or None
+        selected = [key for key, value in self.custom_choices.items() if value.get()]
+        if not image_root:
+            messagebox.showerror("Select an image", "Choose the root folder of a mounted Windows image first.", parent=self.root)
+            self.custom_start.configure(bg="#c62828")
+            self.custom_state.set("ERROR — choose a mounted Windows image root.")
+            return
+        if not selected and not wallpaper:
+            messagebox.showwarning("Nothing selected", "Select at least one customization or choose a Windows 7 JPG wallpaper.", parent=self.root)
+            return
+        if not messagebox.askyesno("Apply selected customizations",
+                                  f"Apply {len(selected)} selected tweak(s)"
+                                  + (" and the wallpaper" if wallpaper else "")
+                                  + "? Registry hive backups will be saved in WinToolkit-Backups.",
+                                  parent=self.root):
+            return
+        self.custom_start.configure(bg="#188038", state="disabled")
+        self.custom_state.set("Working... Please keep this window open.")
+        self.status.set("Applying selected customizations...")
+
+        def worker() -> None:
+            try:
+                result = apply_customizations(image_root, selected, wallpaper,
+                                             debug=self.custom_debug.get() == "debug")
+                self.root.after(0, lambda: self._customization_finished(result, None))
+            except Exception as exc:
+                self.root.after(0, lambda err=exc: self._customization_finished(None, err))
+        threading.Thread(target=worker, name="WinToolkitCustomize", daemon=True).start()
+
+    def _customization_finished(self, result: dict[str, object] | None, error: Exception | None) -> None:
+        self.custom_start.configure(state="normal")
+        if error is not None:
+            self.custom_start.configure(bg="#c62828")
+            self.custom_state.set(f"ERROR — {error}")
+            self.status.set("Customization failed")
+            self._log(f"[Customization] ERROR: {error}")
+            messagebox.showerror("Customization failed", str(error), parent=self.root)
+            return
+        assert result is not None
+        applied = result.get("applied", [])
+        skipped = result.get("skipped", [])
+        lines = [f"Target: {result.get('target')}", f"Detected: {result.get('product')} (build {result.get('build')})"]
+        lines.extend(str(item) for item in applied)
+        lines.extend("NOTICE: " + str(item) for item in skipped)
+        rendered = "\\n".join(lines)
+        self._log("[Customization results]\\n" + rendered)
+        if skipped:
+            self.custom_start.configure(bg="#f9a825", fg="#202020", activebackground="#f9a825", activeforeground="#202020")
+            self.custom_state.set(f"NOTICE — completed with {len(skipped)} skipped item(s). Check the output log.")
+            messagebox.showwarning("Some options were skipped", "The selected changes finished, but one or more options were incompatible or unavailable and were skipped. See the output log for details.", parent=self.root)
+        else:
+            self.custom_start.configure(bg="#188038", fg="white", activebackground="#146c2e", activeforeground="white")
+            self.custom_state.set(f"Completed — {len(applied)} log entry/entries. Check the output log.")
+            messagebox.showinfo("Customization complete", "Selected customizations finished. Registry backups are in WinToolkit-Backups.", parent=self.root)
+        self.status.set("Customization finished")
 
     def _images(self) -> None:
         frame = self._tab("Images")
