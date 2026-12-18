@@ -178,7 +178,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command != "setup":
+        # GUI startup owns first-run setup so the window is visible before
+        # any prerequisite checks or optional ADK prompt can block for input.
+        if args.command not in {"setup", "gui"}:
             try:
                 startup_result = run_first_start_setup()
                 if startup_result:
