@@ -1,29 +1,67 @@
-# WinToolkit Python v0.3.0 — Runtime Source
+# WinToolkit Python v0.3.0
 
-This is the **minimal Python source package** for running the WinToolkit Python port. It excludes the original C# project, Visual Studio workspace files, and development-only tests.
+A Python-based Windows image-servicing and maintenance toolkit. This is the minimal runtime source package; it excludes the original C# project and development-only files.
 
-## Requirements
-- Windows 10 or Windows 11
-- Python 3.10 or newer
-- Administrator rights for many Windows servicing operations
-- Microsoft Windows ADK Deployment Tools only if you need ISO creation
+## Easiest setup (Windows 10/11)
 
-## Install
-Open PowerShell in this folder and run:
+**You don't need Git or Visual Studio.**
+
+1. Download this branch as a ZIP: [Download WinToolkit Python v0.3.0](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/archive/refs/heads/python-runtime-v0.3.0.zip).
+2. Right-click the ZIP and choose **Extract All**.
+3. Open the extracted folder. You should see `Install-and-Run.bat` and `pyproject.toml` together.
+4. Double-click `Install-and-Run.bat`. It installs the package and starts the GUI.
+
+If Windows reports that Python is missing, install Python 3.10 or newer from [python.org](https://www.python.org/downloads/windows/). Keep the Python launcher and Tcl/Tk options enabled during installation. Then double-click the batch file again.
+
+**Important:** Run `Install-and-Run.bat` from the extracted project root—the folder containing `pyproject.toml`. Do not run `pip install .` from inside the `python_port` subfolder.
+
+## Manual setup (PowerShell)
+
+Open PowerShell in the extracted root folder and run:
 
 ```powershell
 py -3 -m pip install .
+py -3 -m python_port gui
+```
+
+To use the CLI instead of the GUI:
+
+```powershell
+py -3 -m python_port --help
+```
+
+After a successful installation, the console commands are also available:
+
+```powershell
 wintoolkit-py --help
 wintoolkit-py-gui
 ```
 
-To run directly from source:
+If a console command is not found, the Python module commands above do not depend on the Scripts directory being on your PATH.
 
-```powershell
-py -3 -m python_port --help
-py -3 -m python_port gui
-```
+## Requirements
 
-The project uses the Python standard library; no third-party runtime packages are declared. Windows-native tools such as DISM and PnPUtil are provided by Windows, not bundled here.
+- Windows 10 or Windows 11.
+- Python 3.10 or newer.
+- Administrator rights for many servicing operations.
+- Microsoft's Windows ADK Deployment Tools (Oscdimg) only for ISO creation.
 
-See `python_port/README.md` for usage examples and `LICENSE` for the GPL-3.0 terms.
+No third-party Python runtime dependencies are declared. DISM, PnPUtil, and other Windows-native tools are provided by Windows, not bundled here.
+
+## Features
+
+- Inspect, mount, unmount, export and edit WIM/ESD image metadata.
+- Split WIM images into SWM parts and export SWM indexes to WIM.
+- Inspect devices and drivers, install/remove live drivers, and inject drivers into offline images.
+- Install/remove MSU and CAB update packages.
+- Inspect Windows packages and optional features.
+- Mount/dismount ISO files and create ISO images with Oscdimg.
+- Inspect and edit offline registry hives after creating a backup.
+- Generate and import unattended answer files.
+- Hash and compare files, search directories, and use common file utilities.
+
+This is still a work in progress. Some legacy WinToolkit features have not been ported. Test on disposable images and keep backups. Some operations require an elevated PowerShell session.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
