@@ -349,3 +349,152 @@ def write_unattend(config: UnattendConfig, destination: str | Path, *,
 
 def config_to_dict(config: UnattendConfig) -> dict[str, Any]:
     return asdict(config)
+
+
+def _first_text(parent: ET.Element | None, path: str, default: str = "") -> str:
+    if parent is None:
+        return default
+    element = parent.find(path)
+    if element is None or element.text is None:
+        return default
+    return element.text.strip()
+
+
+def _component_for_pass(root: ET.Element, pass_name: str,
+                        component_name: str) -> ET.Element | None:
+    settings = root.findall(f"./{_q('settings')}[@pass='{pass_name}']")
+    for setting in settings:
+        for component in setting.findall(_q("component")):
+            if component.get("name") == component_name:
+                return component
+    return None
+
+
+def import_unattend(path: str | Path) -> UnattendConfig:
+    """Read common settings from an existing Autounattend.xml file."""
+    source = Path(path).expanduser()
+    if not source.is_file():
+        raise ValueError(f"Answer file does not exist: {source}")
+    try:
+        root = ET.parse(source).getroot()
+    except (ET.ParseError, OSError) as exc:
+        raise ValueError(f"Could not parse unattended XML: {exc}") from exc
+    if root.tag != _q("unattend"):
+        raise ValueError("The XML root is not a Windows unattended answer file.")
+
+    pe = _component_for_pass(root, "windowsPE", "Microsoft-Windows-Setup")
+    specialize_shell = _component_for_pass(root, "specialize", "Microsoft-Windows-Shell-Setup")
+    security = _component_for_pass(root, "specialize", "Microsoft-Windows-Security-SPP-UX")
+    oobe = _component_for_pass(root, "oobeSystem", "Microsoft-Windows-Shell-Setup")
+
+    config = UnattendConfig()
+    if pe is not None:
+        user_data = pe.find(_q("UserData"))
+        accept = _first_text(user_data, _q("AcceptEula"))
+        config.accept_eula = accept.lower() == "true"
+        config.product_key = _first_text(user_data, f"{_q('ProductKey')}/{_q('Key')}")
+    if specialize_shell is not None:
+        # The original creator also writes the product key in specialize.
+        config.product_key = _first_text(specialize_shell, _q("ProductKey"), config.product_key)
+        config.computer_name = _first_text(specialize_shell, _q("ComputerName"))
+    if security is not None:
+        config.skip_auto_activation = _first_text(security, _q("SkipAutoActivation")).lower() == "true"
+    if oobe is not None:
+        config.time_zone = _first_text(oobe, _q("TimeZone"))
+        config.owner = _first_text(oobe, _q("RegisteredOwner"))
+        config.organization = _first_text(oobe, _q("RegisteredOrganization"))
+        config.profiles_directory = _first_text(
+            oobe, f"{_q('FolderLocations')}/{_q('ProfilesDirectory')}"
+        )
+        config.program_data = _first_text(
+            oobe, f"{_q('FolderLocations')}/{_q('ProgramData')}"
+        )
+        config.admin_password = _first_text(
+            oobe, f"{_q('UserAccounts')}/{_q('AdministratorPassword')}/{_q('Value')}"
+        )
+        config.network_location = _first_text(oobe, f"{_q('OOBE')}/{_q('NetworkLocation')}")
+        protect = _first_text(oobe, f"{_q('OOBE')}/{_q('ProtectYourPC')}")
+        if protect:
+            try:
+                config.protect_your_pc = int(protect)
+            except ValueError:
+                pass
+        config.hide_wireless_setup = (
+            _first_text(oobe, f"{_q('OOBE')}/{_q('HideWirelessSetupInOOBE')}").lower() == "true"
+        )
+
+        display = oobe.find(_q("Display"))
+        if display is not None:
+            for tag, attribute in (
+                ("ColorDepth", "color_depth"),
+                ("HorizontalResolution", "horizontal_resolution"),
+                ("VerticalResolution", "vertical_resolution"),
+                ("RefreshRate", "refresh_rate"),
+            ):
+                value = _first_text(display, _q(tag))
+                if value:
+                    try:
+                        setattr(config, attribute, int(value))
+                    except ValueError:
+                        pass
+
+        oem = oobe.find(_q("OEMInformation"))
+        if oem is not None:
+            for tag, attribute in (
+                ("Manufacturer", "manufacturer"), ("Model", "model"),
+                ("SupportHours", "support_hours"), ("SupportPhone", "support_phone"),
+                ("SupportURL", "support_url"), ("Logo", "logo"),
+            ):
+                setattr(config, attribute, _first_text(oem, _q(tag)))
+
+        local_accounts = oobe.find(f"{_q('UserAccounts')}/{_q('LocalAccounts')}")
+        if local_accounts is not None:
+            for account in local_accounts.findall(_q("LocalAccount")):
+                config.local_accounts.append(LocalAccount(
+                    username=_first_text(account, _q("Name")),
+                    password=_first_text(account, f"{_q('Password')}/{_q('Value')}"),
+                    display_name=_first_text(account, _q("DisplayName")),
+                    group=_first_text(account, _q("Group"), "Users"),
+                    description=_first_text(account, _q("Description")),
+                ))
+        autologon = oobe.find(_q("AutoLogon"))
+        if autologon is not None:
+            config.autologon_user = _first_text(autologon, _q("Username"))
+            config.autologon_password = _first_text(
+                autologon, f"{_q('Password')}/{_q('Value')}"
+            )
+            count = _first_text(autologon, _q("LogonCount"))
+            if count:
+                try:
+                    config.logon_count = int(count)
+                except ValueError:
+                    pass
+    # Determine architecture from all source components when possible.
+    architectures = {
+        component.get("processorArchitecture", "").lower()
+        for component in root.findall(f".//{_q('component')}")
+    } - {""}
+    if architectures == {"x86"}:
+        config.architecture = "x86"
+    elif architectures == {"amd64"}:
+        config.architecture = "amd64"
+    else:
+        config.architecture = "both"
+    return config
+
+
+def save_config_json(config: UnattendConfig, destination: str | Path, *,
+                     overwrite: bool = False) -> Path:
+    target = Path(destination).expanduser().resolve()
+    if target.suffix.lower() != ".json" or not target.parent.is_dir():
+        raise ValueError("Destination must be a .json file in an existing directory.")
+    serialized = json.dumps(asdict(config), indent=2, ensure_ascii=False) + "\\n"
+    if overwrite:
+        target.write_text(serialized, encoding="utf-8", newline="\\n")
+    else:
+        try:
+            with target.open("x", encoding="utf-8", newline="\\n") as stream:
+                stream.write(serialized)
+        except FileExistsError as exc:
+            raise ValueError(f"Refusing to overwrite existing file: {target}") from exc
+    return target
