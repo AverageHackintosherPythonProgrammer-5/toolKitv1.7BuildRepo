@@ -40,8 +40,10 @@ def change_feature(feature_name: str, *, enable: bool,
     name = feature_name.strip()
     if not name or any(c in name for c in "\r\n\0"):
         raise ToolkitError("A valid exact feature name is required.")
-    operation = "/Enable-Feature" if enable else "/Disable-Feature"
-    args = [_target(image), operation, f"/FeatureName:{name}", "/NoRestart"]
+    args = [_target(image), "/Enable-Feature" if enable else "/Disable-Feature",
+            f"/FeatureName:{name}"]
+    if image is None:
+        args.append("/NoRestart")
     return dism(*args, timeout=60 * 60).stdout.strip()
 
 
@@ -53,5 +55,7 @@ def remove_package(package_name: str, *, image: str | Path | None = None,
     name = package_name.strip()
     if not name or any(c in name for c in "\r\n\0"):
         raise ToolkitError("A valid exact package identity is required.")
-    return dism(_target(image), "/Remove-Package", f"/PackageName:{name}",
-                "/NoRestart", timeout=60 * 60).stdout.strip()
+    args = [_target(image), "/Remove-Package", f"/PackageName:{name}"]
+    if image is None:
+        args.append("/NoRestart")
+    return dism(*args, timeout=60 * 60).stdout.strip()
