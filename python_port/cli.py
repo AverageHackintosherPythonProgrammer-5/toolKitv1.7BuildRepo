@@ -19,6 +19,7 @@ from .updates import extract_msu_cabs, install_update, remove_update
 from .unattend import import_unattend, load_config, save_config_json, write_unattend
 from .utilities import file_hash, search_files
 from .wim_ops import export_swm_index, set_image_metadata, split_image
+from .setup_manager import run_setup
 from .windows import ToolkitError, system_summary
 
 
@@ -36,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("gui", help="Open the Tkinter desktop interface")
+    setup = commands.add_parser("setup", help="Check/install Python build tools and Windows ADK Deployment Tools")
+    setup.add_argument("--check-only", action="store_true", help="Report prerequisites without installing anything")
+    adk_choice = setup.add_mutually_exclusive_group()
+    adk_choice.add_argument("--install-adk", action="store_true", help="Download and install Microsoft's ADK Deployment Tools")
+    adk_choice.add_argument("--skip-adk", action="store_true", help="Do not install the optional ADK tools")
     commands.add_parser("system", help="Show OS, Python, elevation, and DISM details")
     commands.add_parser("drivers", help="List staged third-party driver packages")
     devices = commands.add_parser("devices", help="List devices known to PnPUtil")
@@ -173,8 +179,11 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "gui":
-            from .gui import launch_gui
+            from .launcher import launch_gui
             launch_gui()
+        elif args.command == "setup":
+            choice = True if args.install_adk else False if args.skip_adk else None
+            print(run_setup(install_adk=choice, check_only=args.check_only))
         elif args.command == "system":
             print(json.dumps(system_summary(), indent=2))
         elif args.command == "drivers":
