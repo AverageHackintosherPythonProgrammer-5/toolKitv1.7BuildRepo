@@ -2,7 +2,7 @@
 
 A Python continuation of the original WinToolkit v1 project. The C# project remains in the repository as the reference implementation; this folder contains a modular Python port of its Windows servicing workflows.
 
-The current Python version is **0.3.0**. It includes a command-line interface and an early Tkinter desktop interface. This is a featureful development port, not yet a complete replacement for every WinToolkit form.
+The current Python version is **0.3.1**. It includes a command-line interface and an early Tkinter desktop interface. This is a featureful development port, not yet a complete replacement for every WinToolkit form.
 
 ## Main features ported so far
 
@@ -25,7 +25,7 @@ The GUI currently exposes the most common image, driver, update, component, ISO 
 - Python 3.10 or newer.
 - DISM and PnPUtil, included with Windows.
 - Windows PowerShell for ISO mounting.
-- Windows ADK **Deployment Tools** (Oscdimg) for ISO creation. The first GUI launch can download and install this component for you.
+- Windows ADK **Deployment Tools** (Oscdimg) for ISO creation. The GUI opens first, then asks whether to download and install this component if it is missing.
 - An elevated PowerShell/Terminal for image mounting, image writes, driver installation/removal, component changes and offline registry operations.
 
 No third-party runtime Python packages are required. The desktop interface uses the Python standard-library Tkinter package. The startup manager checks Python packaging tools (pip, setuptools and wheel), plus the Windows utilities used by the toolkit. It offers to download and install only the ADK Deployment Tools when Oscdimg is missing.
@@ -46,7 +46,7 @@ py -3 -m python_port --help
 
 ## First launch and setup
 
-On the first application launch (CLI or desktop), WinToolkit checks its prerequisites. If pip, setuptools 68+ or wheel are missing, it installs them for the current Python interpreter. If Oscdimg is missing, an interactive terminal asks whether to download the official Microsoft Windows ADK setup and install **Deployment Tools only**. When launched from a non-interactive shell, that optional prompt is deferred until the first GUI launch. The download is checked for a valid Microsoft Authenticode signature before the installer is started. Windows may show a UAC prompt.
+On the first desktop launch, WinToolkit opens the full GUI before starting first-run setup. If Oscdimg is missing, an ADK confirmation dialog appears over the visible window. If pip, setuptools 68+ or wheel are missing, it installs them for the current Python interpreter. If Oscdimg is missing, an interactive terminal asks whether to download the official Microsoft Windows ADK setup and install **Deployment Tools only**. The GUI prompt is no longer launched before the main window is initialized. The download is checked for a valid Microsoft Authenticode signature before the installer is started. Windows may show a UAC prompt.
 
 The ADK is optional for most functions; it is needed for ISO creation. The Windows PE add-on, Visual Studio C++ Build Tools and unrelated ADK components are not installed. The Python port has no compiled third-party extensions.
 
