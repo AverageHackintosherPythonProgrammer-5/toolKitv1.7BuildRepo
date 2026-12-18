@@ -65,4 +65,15 @@ This is still a work in progress. Some legacy WinToolkit features have not been 
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
-\n\n## Customization tab (v0.5.0)\n\nSelect a mounted Windows image root (the folder containing `Windows\\System32\\config`), tick only the changes you want, optionally choose a Windows 7 logon `.jpg`, choose choose the startup Release/Debug dialog, set Auto/Light/Dark theme in Settings, and press **START**. Registry hives are backed up under `WinToolkit-Backups` before changes. The Windows 7 logon JPG must be 256 KiB or smaller; the feature is skipped if the target is not identified as Windows 7. Some choices are restrictive (such as disabling Task Manager or Registry Editor), so only select them intentionally.\n
+
+
+## Customization tab (v0.5.0)
+
+Select a mounted Windows image root (the folder containing `Windows\\System32\\config`), tick only the changes you want, optionally choose a Windows 7 logon `.jpg`, choose choose the startup Release/Debug dialog, set Auto/Light/Dark theme in Settings, and press **START**. Registry hives are backed up under `WinToolkit-Backups` before changes. The Windows 7 logon JPG must be 256 KiB or smaller; the feature is skipped if the target is not identified as Windows 7. Some choices are restrictive (such as disabling Task Manager or Registry Editor), so only select them intentionally.
+
+
+## More details
+
+- [v0.5.0 release notes](RELEASE_NOTES_v0.5.0.md)
+- [Customization research sources](CUSTOMIZATION_SOURCES.md)
+- [GitHub Actions build](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/actions)
