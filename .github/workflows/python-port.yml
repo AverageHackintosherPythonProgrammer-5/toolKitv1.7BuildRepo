@@ -25,5 +25,13 @@ jobs:
         run: python -m compileall -q python_port
       - name: Run unit tests
         run: python -m unittest discover -s python_port/tests -v
-      - name: Check CLI entry point
+      - name: Check source-tree CLI
         run: python -m python_port --help
+      - name: Build and install Python package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+      - name: Check installed console commands
+        run: |
+          wintoolkit-py --version
+          python -c "from python_port.gui import ToolkitGUI; print('GUI module import OK')"
