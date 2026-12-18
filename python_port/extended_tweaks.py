@@ -68,7 +68,7 @@ for name, label, value in [
     ("FilterAdministratorToken","Use Admin Approval Mode for built-in Administrator","1"),
     ("EnableInstallerDetection","Enable installer detection for UAC","1"),
     ("EnableSecureUIAPaths","Enable secure UIA paths","1"),
-    ("ValidateAdminCodeSignatures","Validate admin code signatures","0"),
+    ("ValidateAdminCodeSignatures","Require signed admin executables","1"),
 ]:
     add("system", label, p, name, value)
 
