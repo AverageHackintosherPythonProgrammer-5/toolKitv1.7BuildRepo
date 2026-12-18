@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .windows import ToolkitError, is_admin, is_windows
+from .extended_tweaks import EXTENDED_ROWS, EXTENDED_LABELS
 
 
 LOGON_KEY = r"Microsoft\Windows\CurrentVersion\Authentication\LogonUI\Background"
@@ -76,6 +77,9 @@ TWEAKS: tuple[Tweak, ...] = (
     Tweak("disable_windows_error_reporting", "SOFTWARE", r"Microsoft\Windows\Windows Error Reporting", "Disabled", "REG_DWORD", "1"),
 )
 
+# Extend the original v0.4.1 set with the researched policy catalog.
+TWEAKS = TWEAKS + tuple(Tweak(*row) for row in EXTENDED_ROWS)
+
 
 def customization_catalog() -> list[dict[str, str | int]]:
     """Return stable IDs and descriptions for the GUI."""
@@ -116,6 +120,7 @@ def customization_catalog() -> list[dict[str, str | int]]:
         "disable_web_search": "Disable web search policy (Windows 10+)",
         "disable_windows_error_reporting": "Disable Windows Error Reporting",
     }
+    labels.update(EXTENDED_LABELS)
     return [{"id": t.key, "label": labels[t.key], "minimum_build": t.minimum_build,
              "scope": "Default user" if t.hive == "DEFAULT" else "Machine"}
             for t in TWEAKS]
