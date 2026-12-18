@@ -19,7 +19,7 @@ from .updates import extract_msu_cabs, install_update, remove_update
 from .unattend import import_unattend, load_config, save_config_json, write_unattend
 from .utilities import file_hash, search_files
 from .wim_ops import export_swm_index, set_image_metadata, split_image
-from .setup_manager import run_setup
+from .setup_manager import run_first_start_setup, run_setup
 from .windows import ToolkitError, system_summary
 
 
@@ -178,6 +178,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command != "setup":
+            try:
+                startup_result = run_first_start_setup()
+                if startup_result:
+                    print(startup_result)
+            except ToolkitError as setup_error:
+                # The application has no third-party runtime dependencies, so
+                # a packaging-tool install failure should not block CLI use.
+                print(f"setup warning: {setup_error}", file=sys.stderr)
         if args.command == "gui":
             from .launcher import launch_gui
             launch_gui()
