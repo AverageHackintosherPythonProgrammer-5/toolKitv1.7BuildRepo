@@ -24,7 +24,7 @@ jobs:
       - name: Check Python syntax
         run: python -m compileall -q python_port
 
-      - name: Test customization catalog
+      - name: Test 200+ customization catalog
         run: python -m unittest python_port.test_customizations -v
 
       - name: Build wheel and source archive
