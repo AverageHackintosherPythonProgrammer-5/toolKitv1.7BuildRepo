@@ -6,7 +6,7 @@
 
 A Windows image-servicing and maintenance toolkit, with the original WinToolkit v1 C# project preserved alongside the Python continuation.
 
-[![Release](https://img.shields.io/badge/release-v0.3.0-blue)](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/releases/tag/v0.3.0)
+[![Release](https://img.shields.io/badge/release-v0.3.0-blue)](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/tree/release-v0.3.0)
 [![License](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
 [![CI](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/actions/workflows/python-port.yml/badge.svg?branch=release-v0.3.0)](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/actions/workflows/python-port.yml)
 
@@ -75,7 +75,7 @@ See [python_port/README.md](python_port/README.md) for more commands and example
 - [Porting notes and known gaps](python_port/PORTING_NOTES.md)
 - [GitHub releases](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/releases)
 
-GitHub's source archives contain the files at the selected tag. This release does not include a bundled Windows ADK installer or a prebuilt executable; the setup manager downloads the ADK installer from Microsoft when the user chooses that optional component.
+Once a version tag is published, GitHub can generate source archives for that tag. The release-preparation branch currently contains the full v0.3.0 source and release notes. This release does not include a bundled Windows ADK installer or a prebuilt executable; the setup manager downloads the ADK installer from Microsoft when the user chooses that optional component.
 
 ## Compatibility and safety notes
 
