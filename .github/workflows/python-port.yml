@@ -1,0 +1,29 @@
+name: Python port checks
+
+on:
+  push:
+    branches: [python-port]
+    paths:
+      - "python_port/**"
+      - "pyproject.toml"
+      - ".github/workflows/python-port.yml"
+  pull_request:
+    paths:
+      - "python_port/**"
+      - "pyproject.toml"
+      - ".github/workflows/python-port.yml"
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python modules
+        run: python -m compileall -q python_port
+      - name: Run unit tests
+        run: python -m unittest discover -s python_port/tests -v
+      - name: Check CLI entry point
+        run: python -m python_port --help
