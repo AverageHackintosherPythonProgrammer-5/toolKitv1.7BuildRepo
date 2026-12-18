@@ -307,15 +307,21 @@ class ToolkitGUI:
 
 def launch_gui() -> None:
     root = tk.Tk()
-    root.withdraw()
-    try:
-        setup_result = run_first_start_setup(parent=root)
-        if setup_result:
-            messagebox.showinfo("WinToolkit first-run setup", setup_result, parent=root)
-    except Exception as exc:
-        # A missing optional installer must not prevent the rest of the GUI
-        # from opening. The Overview tab keeps a retry button.
-        messagebox.showerror("WinToolkit setup", str(exc), parent=root)
     ToolkitGUI(root)
+
+    # Show the complete application first. Previously the root was hidden
+    # while first-run setup ran, so the ADK yes/no dialog could appear behind
+    # other windows and make startup look frozen.
     root.deiconify()
+
+    def first_run_setup() -> None:
+        try:
+            setup_result = run_first_start_setup(parent=root)
+            if setup_result:
+                messagebox.showinfo("WinToolkit first-run setup", setup_result, parent=root)
+        except Exception as exc:
+            # Missing optional tools must not prevent normal GUI use.
+            messagebox.showerror("WinToolkit setup", str(exc), parent=root)
+
+    root.after(350, first_run_setup)
     root.mainloop()
