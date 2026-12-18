@@ -51,31 +51,50 @@ def detect_windows_app_mode() -> str:
 
 
 def choose_launch_mode() -> str:
-    """Show a small explicit Release/Debug dialog before the main window opens."""
+    """Show a visible Release/Debug choice before opening the main GUI.
+
+    Use the Tk root itself as the dialog. A withdrawn root with a transient
+    Toplevel can be hidden behind other windows on some Windows/Tk builds.
+    """
     dialog = tk.Tk()
-    dialog.withdraw()
-    win = tk.Toplevel(dialog)
-    win.title("WinToolkit startup mode")
-    win.resizable(False, False)
-    win.transient(dialog)
-    win.grab_set()
+    dialog.title("WinToolkit startup mode")
+    dialog.resizable(False, False)
+    dialog.configure(padx=24, pady=20)
     result = {"mode": "release"}
-    ttk.Label(win, text="How should WinToolkit run?",
-              font=("Segoe UI", 12, "bold")).pack(padx=24, pady=(20, 6))
-    ttk.Label(win, text="Release is quieter. Debug adds verbose diagnostic output.",
-              wraplength=340).pack(padx=24, pady=(0, 16))
-    row = ttk.Frame(win)
-    row.pack(padx=20, pady=(0, 20), fill="x")
+
+    ttk.Label(
+        dialog,
+        text="How should WinToolkit run?",
+        font=("Segoe UI", 12, "bold"),
+    ).pack(anchor="w", pady=(0, 6))
+    ttk.Label(
+        dialog,
+        text="Release is quieter. Debug adds verbose diagnostic output.",
+        wraplength=340,
+    ).pack(anchor="w", pady=(0, 16))
+
+    row = ttk.Frame(dialog)
+    row.pack(fill="x")
+
     def choose(mode: str) -> None:
         result["mode"] = mode
-        win.destroy()
-    ttk.Button(row, text="Release", command=lambda: choose("release")).pack(side="left", expand=True, fill="x", padx=4)
-    ttk.Button(row, text="Debug", command=lambda: choose("debug")).pack(side="left", expand=True, fill="x", padx=4)
-    win.protocol("WM_DELETE_WINDOW", lambda: choose("release"))
-    win.update_idletasks()
-    win.geometry(f"+{(win.winfo_screenwidth()-win.winfo_width())//2}+{(win.winfo_screenheight()-win.winfo_height())//2}")
-    dialog.wait_window(win)
-    dialog.destroy()
+        dialog.quit()
+        dialog.destroy()
+
+    ttk.Button(row, text="Release", command=lambda: choose("release")).pack(
+        side="left", expand=True, fill="x", padx=(0, 6)
+    )
+    ttk.Button(row, text="Debug", command=lambda: choose("debug")).pack(
+        side="left", expand=True, fill="x", padx=(6, 0)
+    )
+    dialog.protocol("WM_DELETE_WINDOW", lambda: choose("release"))
+    dialog.update_idletasks()
+    x = (dialog.winfo_screenwidth() - dialog.winfo_width()) // 2
+    y = (dialog.winfo_screenheight() - dialog.winfo_height()) // 2
+    dialog.geometry(f"+{x}+{y}")
+    dialog.lift()
+    dialog.focus_force()
+    dialog.mainloop()
     return result["mode"]
 
 
