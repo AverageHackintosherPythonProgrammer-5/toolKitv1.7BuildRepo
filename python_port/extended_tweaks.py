@@ -234,7 +234,7 @@ for name, label, value in [
     ("ScreenSaveActive","Enable screen saver policy flag","1"),
     ("ScreenSaveTimeOut","Set screen saver timeout to 600 seconds","600"),
 ]:
-    add("desktop", label, p, name, value, kind="REG_SZ" if name in {"UserPreferencesMask","WallpaperStyle","TileWallpaper","ScreenSaveActive","ScreenSaveTimeOut"} else "REG_SZ")
+    add("desktop", label, p, name, value, kind="REG_BINARY" if name == "UserPreferencesMask" else "REG_SZ")
 
 # Default-user Explorer preferences; conservative values, separate from the original 35.
 p = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
