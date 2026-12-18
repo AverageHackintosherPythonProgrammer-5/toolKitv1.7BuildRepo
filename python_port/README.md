@@ -1,49 +1,175 @@
 # WinToolkit Python
 
-A Python-based continuation of the WinToolkit v1 project. This is a **port**, not a line-for-line rewrite: the original C# project remains available as the behavioral reference, while Windows-specific operations are being moved into small Python modules.
+A Python continuation of the original WinToolkit v1 project. The C# project remains in the repository as the reference implementation; this folder contains a modular Python port of its Windows servicing workflows.
 
-## Current scope
+The current Python version is **0.2.0**. It includes a command-line interface and an early Tkinter desktop interface. This is a featureful development port, not yet a complete replacement for every WinToolkit form.
 
-- Windows environment and DISM detection
-- List Windows image indexes in WIM/ESD files
-- Mount, unmount, and export images through Microsoft's DISM tooling
-- Inspect and mount ISO images using Windows PowerShell
-- Driver package inventory and staged-driver listing
-- Component inventory groundwork (read-only first; removal is intentionally not automated yet)
-- CLI with clear command output and checked subprocess calls
+## Main features ported so far
 
-The first release focuses on getting the command layer reliable before adding a GUI. It uses the Windows tools already present on supported Windows installations instead of bundling DISM or redistributing Windows components.
+| Original toolkit area | Python implementation |
+| --- | --- |
+| WIM manager | Image info, mount, commit/discard unmount, export, metadata editing |
+| WIM split/merge | Split WIM to SWM parts and export an SWM index to a standalone WIM |
+| Driver installer | Driver inventory, device inventory, live driver install/removal, offline driver injection |
+| Update installer | Install/remove MSU and CAB packages, extract CAB payloads from MSU |
+| Component remover groundwork | Package/feature inventory, enable/disable optional features, guarded package removal |
+| ISO tools | Mount/dismount ISO and create ISO through Windows ADK Oscdimg |
+| Registry tools | Inspect offline hives; edit values only after saving a binary hive backup |
+| Core helpers | File hashing/comparison, directory search/copy/move, size formatting and path helpers |
+
+The GUI currently exposes the most common image, driver, update, component, ISO and offline registry inspection tasks. Some advanced operations are currently CLI-only.
 
 ## Requirements
 
-- Windows 10 or Windows 11
-- Python 3.10+
-- DISM (included with supported Windows installations)
-- Administrator terminal for image mounting, driver operations, and other system-level actions
+- Windows 10 or Windows 11 (64-bit recommended).
+- Python 3.10 or newer.
+- DISM and PnPUtil, included with Windows.
+- Windows PowerShell for ISO mounting.
+- Windows ADK **Deployment Tools** (Oscdimg) for ISO creation.
+- An elevated PowerShell/Terminal for image mounting, image writes, driver installation/removal, component changes and offline registry operations.
 
-No third-party Python packages are required for the current CLI.
+No third-party runtime Python packages are required. The desktop interface uses the Python standard-library Tkinter package.
 
-## Run
+## Install
 
 From the repository root:
 
 ```powershell
-py -3.11 -m python_port --help
-py -3.11 -m python_port system
-py -3.11 -m python_port image-info "D:\sources\install.wim"
-py -3.11 -m python_port drivers
+py -3 -m pip install .
 ```
 
-Mounting or modifying images requires an elevated PowerShell/Terminal. The CLI will not silently elevate itself.
+Or run directly without installing:
 
-## Design notes
+```powershell
+py -3 -m python_port --help
+```
 
-- External commands are passed as argument arrays, not shell-interpolated strings.
-- Commands that change the system are explicit and report the exact action.
-- Image mount directories must be empty and are never automatically deleted.
-- Unmounting with discard is an explicit option; changes are not discarded by default.
-- Component removal and unattended image modification will be implemented only after the read-only inventory and image workflow are tested.
+## Launch
 
-## Source and license
+Desktop interface:
 
-The original repository is licensed under GNU GPL v3. This port is intended to remain GPL-3.0-or-later; see the repository's `LICENSE`. Original C# source remains the reference for feature parity.
+```powershell
+py -3 -m python_port gui
+```
+
+Command line:
+
+```powershell
+py -3 -m python_port system
+py -3 -m python_port image-info "D:\sources\install.wim"
+py -3 -m python_port drivers
+py -3 -m python_port devices
+py -3 -m python_port packages
+py -3 -m python_port features
+py -3 -m python_port volumes
+```
+
+## Image servicing examples
+
+Create the mount directory first; the toolkit will not erase or empty it for you.
+
+```powershell
+mkdir C:\WIMMount
+py -3 -m python_port mount "D:\sources\install.wim" 1 C:\WIMMount
+py -3 -m python_port image-info "D:\sources\install.wim" --index 1
+py -3 -m python_port image-set "D:\sources\install.wim" 1 --name "Windows 10 Pro"
+py -3 -m python_port export "D:\sources\install.wim" 1 "D:\output\install-clean.wim"
+py -3 -m python_port unmount C:\WIMMount --commit
+```
+
+To throw away the changes made to a mounted image, use `--discard` instead of `--commit`. The CLI requires one of these choices; it never guesses which action you intended.
+
+Split a WIM for FAT32 media:
+
+```powershell
+py -3 -m python_port split "D:\sources\install.wim" "D:\output\install.swm" --part-size-mb 3800
+```
+
+Export one index from a split set into a new WIM:
+
+```powershell
+py -3 -m python_port merge-swm "D:\sources\install.swm" "D:\output\install.wim" 1
+```
+
+## Drivers and updates
+
+```powershell
+py -3 -m python_port driver-add "D:\Drivers\Network"
+py -3 -m python_port driver-add "D:\Drivers\Network" --image C:\WIMMount
+py -3 -m python_port driver-remove oem42.inf --yes
+
+py -3 -m python_port update-install "D:\Updates\windows-update.msu"
+py -3 -m python_port update-install "D:\Updates\update.cab" --image C:\WIMMount
+py -3 -m python_port update-extract "D:\Updates\windows-update.msu" "D:\Updates\Extracted"
+py -3 -m python_port update-remove "Package_for_KB123456~31bf3856ad364e35~amd64~~10.0.1.0" --yes
+```
+
+Published driver names and package identities must be the exact values reported by PnPUtil or DISM. Removal commands require `--yes`.
+
+## Components and optional features
+
+```powershell
+py -3 -m python_port packages
+py -3 -m python_port features
+py -3 -m python_port feature-enable NetFx3 --yes
+py -3 -m python_port feature-disable SomeFeature --image C:\WIMMount --yes
+py -3 -m python_port package-remove "Exact-Package-Identity" --image C:\WIMMount --yes
+```
+
+Be careful with package and feature changes. Removing servicing packages can make an image unserviceable or remove functionality required by Windows.
+
+## ISO creation
+
+ISO creation requires `oscdimg.exe` from the Windows ADK Deployment Tools. A data ISO can be created without boot files:
+
+```powershell
+py -3 -m python_port iso-create "D:\ISOFiles" "D:\output\custom.iso" --label CUSTOM
+```
+
+For a BIOS + UEFI bootable ISO, supply both boot image files and keep them inside the source directory:
+
+```powershell
+py -3 -m python_port iso-create "D:\ISOFiles" "D:\output\bootable.iso" --label CUSTOM --bios-boot "D:\ISOFiles\boot\etfsboot.com" --efi-boot "D:\ISOFiles\efi\microsoft\boot\efisys.bin"
+```
+
+## Offline registry
+
+Read a hive:
+
+```powershell
+py -3 -m python_port registry-query "D:\WIMMount\Windows\System32\config\SOFTWARE" "Microsoft\Windows NT\CurrentVersion"
+```
+
+A registry write saves a binary `.hiv` snapshot before changing the hive:
+
+```powershell
+py -3 -m python_port registry-set "D:\WIMMount\Windows\System32\config\SOFTWARE" "Microsoft\Windows NT\CurrentVersion" EditionID Professional --backup "D:\backup\SOFTWARE-before.hiv" --yes
+```
+
+Treat offline hive edits as advanced operations. Keep the backup until the image has been checked and boots successfully.
+
+## Safety and implementation notes
+
+- External tools are launched with argument arrays and `shell=False`; input is not interpolated into a shell command.
+- The toolkit does not silently elevate itself.
+- Mount directories must already exist and be empty.
+- WIM/ESD export destinations and ISO outputs must be new files; existing files are not overwritten.
+- Image unmount requires an explicit commit or discard choice.
+- Driver removal, package removal, feature changes and registry writes require `--yes`.
+- Offline registry edits require a binary backup before writing.
+- Unsigned-driver injection is an explicit opt-in and is supported only for offline image servicing.
+- No Windows servicing operation has been run against your machine from this repository session.
+
+## Testing
+
+Run the standard-library unit tests from the repository root:
+
+```powershell
+py -3 -m unittest discover -s python_port/tests -v
+```
+
+The tests cover argument handling, safe subprocess invocation, hashing and basic utility behavior. They do not replace testing DISM operations against disposable Windows images.
+
+## License and source
+
+The original repository contains the GNU General Public License v3. This port is intended to remain GPL-3.0-or-later. Review the repository's `LICENSE` before redistribution. The original C# source is retained as the feature and behavior reference.
