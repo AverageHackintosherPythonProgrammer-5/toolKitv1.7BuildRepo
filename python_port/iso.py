@@ -51,13 +51,18 @@ def create_iso(source_dir: str | Path, output_iso: str | Path, *,
     if bios_boot and efi_boot:
         bios = Path(bios_boot).expanduser().resolve()
         efi = Path(efi_boot).expanduser().resolve()
+        relative_boot = []
         for boot in (bios, efi):
             if not boot.is_file():
                 raise ToolkitError(f"Boot image file does not exist: {boot}")
             try:
-                boot.relative_to(source)
+                relative = boot.relative_to(source)
             except ValueError as exc:
                 raise ToolkitError("BIOS and EFI boot files must be inside the source folder.") from exc
-        args.append(f"-bootdata:2#p0,e,b{bios}#pEF,e,b{efi}")
+            relative_text = str(relative)
+            if " " in relative_text:
+                raise ToolkitError("Oscdimg boot-file paths cannot contain spaces; move the boot files to space-free subfolders.")
+            relative_boot.append(relative_text)
+        args.append(f"-bootdata:2#p0,e,b{relative_boot[0]}#pEF,e,b{relative_boot[1]}")
     args.extend([str(source), str(target)])
     return run_command([find_oscdimg(), *args], timeout=60 * 60).stdout.strip()
