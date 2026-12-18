@@ -1,14 +1,14 @@
 """Windows Setup unattend.xml generation migrated from frmUnattended.cs.
 
-Passwords are written as plaintext when Windows Setup requires them. Protect the
-resulting XML and remove it from installation media after deployment.
+Windows Setup answer files may contain plaintext passwords. Protect the XML
+and remove it from installation media after deployment.
 """
 from __future__ import annotations
 
 import json
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -73,12 +73,26 @@ def config_from_dict(data: dict[str, Any]) -> UnattendConfig:
     account_data = values.pop("local_accounts", [])
     if not isinstance(account_data, list):
         raise ValueError("local_accounts must be a JSON array.")
-    accounts = []
+    account_fields = {item.name for item in fields(LocalAccount)}
+    accounts: list[LocalAccount] = []
     for item in account_data:
         if not isinstance(item, dict):
-            raise ValueError("Each local_accounts entry must be an object.")
-        accounts.append(LocalAccount(**item))
-    return UnattendConfig(**values, local_accounts=accounts)
+            raise ValueError("Each local_accounts entry must be a JSON object.")
+        unknown = set(item) - account_fields
+        if unknown:
+            raise ValueError(f"Unknown local account field(s): {', '.join(sorted(unknown))}")
+        try:
+            accounts.append(LocalAccount(**item))
+        except TypeError as exc:
+            raise ValueError(f"Invalid local account entry: {exc}") from exc
+    valid_fields = {item.name for item in fields(UnattendConfig)} - {"local_accounts"}
+    unknown = set(values) - valid_fields
+    if unknown:
+        raise ValueError(f"Unknown unattended setting(s): {', '.join(sorted(unknown))}")
+    try:
+        return UnattendConfig(**values, local_accounts=accounts)
+    except TypeError as exc:
+        raise ValueError(f"Invalid unattended config: {exc}") from exc
 
 
 def load_config(path: str | Path) -> UnattendConfig:
@@ -94,22 +108,6 @@ def load_config(path: str | Path) -> UnattendConfig:
     return config_from_dict(data)
 
 
-def _text(parent: ET.Element, tag: str, value: object) -> ET.Element:
-    node = ET.SubElement(parent, _q(tag))
-    node.text = str(value)
-    return node
-
-
-def _component(settings: ET.Element, name: str, architecture: str) -> ET.Element:
-    return ET.SubElement(settings, _q("component"), {
-        "name": name,
-        "processorArchitecture": architecture,
-        "publicKeyToken": PUBLIC_KEY_TOKEN,
-        "language": "neutral",
-        "versionScope": "nonSxS",
-    })
-
-
 def _architectures(value: str) -> tuple[str, ...]:
     mapping = {"both": ("x86", "amd64"), "x86": ("x86",), "amd64": ("amd64",)}
     try:
@@ -120,6 +118,9 @@ def _architectures(value: str) -> tuple[str, ...]:
 
 def validate_config(config: UnattendConfig) -> None:
     _architectures(config.architecture)
+    for key in ("accept_eula", "skip_auto_activation", "hide_wireless_setup"):
+        if not isinstance(getattr(config, key), bool):
+            raise ValueError(f"{key} must be true or false.")
     if config.skip_auto_activation and not config.product_key:
         raise ValueError("skip_auto_activation requires product_key, matching the original tool's validation.")
     if config.product_key and not re.fullmatch(r"[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){4}", config.product_key):
@@ -145,8 +146,11 @@ def validate_config(config: UnattendConfig) -> None:
         raise ValueError("refresh_rate must be between 1 and 1000.")
     if (config.horizontal_resolution is None) != (config.vertical_resolution is None):
         raise ValueError("Set both horizontal_resolution and vertical_resolution.")
-    if config.autologon_user and not (config.autologon_password or config.admin_password
-                                       or any(a.username == config.autologon_user for a in config.local_accounts)):
+    if config.autologon_user and not (
+        config.autologon_password or config.admin_password
+        or any(a.username.casefold() == config.autologon_user.casefold()
+               for a in config.local_accounts)
+    ):
         raise ValueError("Autologon needs a password or a matching local account.")
     seen: set[str] = set()
     for account in config.local_accounts:
@@ -160,33 +164,54 @@ def validate_config(config: UnattendConfig) -> None:
             raise ValueError(f"Local account {username} must have an account group.")
 
 
-def _add_windows_pe(root: ET.Element, config: UnattendConfig, architecture: str) -> None:
+def _text(parent: ET.Element, tag: str, value: object) -> ET.Element:
+    node = ET.SubElement(parent, _q(tag))
+    node.text = str(value)
+    return node
+
+
+def _component(settings: ET.Element, name: str, architecture: str) -> ET.Element:
+    return ET.SubElement(settings, _q("component"), {
+        "name": name,
+        "processorArchitecture": architecture,
+        "publicKeyToken": PUBLIC_KEY_TOKEN,
+        "language": "neutral",
+        "versionScope": "nonSxS",
+    })
+
+
+def _add_windows_pe(root: ET.Element, config: UnattendConfig,
+                    architectures: tuple[str, ...]) -> None:
     settings = ET.SubElement(root, _q("settings"), {"pass": "windowsPE"})
-    component = _component(settings, "Microsoft-Windows-Setup", architecture)
-    user_data = ET.SubElement(component, _q("UserData"))
-    _text(user_data, "AcceptEula", str(bool(config.accept_eula)).lower())
-    if config.product_key:
-        product = ET.SubElement(user_data, _q("ProductKey"))
-        _text(product, "Key", config.product_key)
-        _text(product, "WillShowUI", "Always")
+    for architecture in architectures:
+        component = _component(settings, "Microsoft-Windows-Setup", architecture)
+        user_data = ET.SubElement(component, _q("UserData"))
+        _text(user_data, "AcceptEula", str(config.accept_eula).lower())
+        if config.product_key:
+            product = ET.SubElement(user_data, _q("ProductKey"))
+            _text(product, "Key", config.product_key)
+            _text(product, "WillShowUI", "Always")
 
 
-def _add_specialize(root: ET.Element, config: UnattendConfig, architecture: str) -> None:
+def _add_specialize(root: ET.Element, config: UnattendConfig,
+                    architectures: tuple[str, ...]) -> None:
     if not (config.product_key or config.computer_name or config.skip_auto_activation):
         return
     settings = ET.SubElement(root, _q("settings"), {"pass": "specialize"})
-    if config.product_key or config.computer_name:
-        component = _component(settings, "Microsoft-Windows-Shell-Setup", architecture)
-        if config.product_key:
-            _text(component, "ProductKey", config.product_key)
-        if config.computer_name:
-            _text(component, "ComputerName", config.computer_name)
-    if config.skip_auto_activation:
-        component = _component(settings, "Microsoft-Windows-Security-SPP-UX", architecture)
-        _text(component, "SkipAutoActivation", "true")
+    for architecture in architectures:
+        if config.product_key or config.computer_name:
+            component = _component(settings, "Microsoft-Windows-Shell-Setup", architecture)
+            if config.product_key:
+                _text(component, "ProductKey", config.product_key)
+            if config.computer_name:
+                _text(component, "ComputerName", config.computer_name)
+        if config.skip_auto_activation:
+            component = _component(settings, "Microsoft-Windows-Security-SPP-UX", architecture)
+            _text(component, "SkipAutoActivation", "true")
 
 
-def _add_oobe(root: ET.Element, config: UnattendConfig, architecture: str) -> None:
+def _add_oobe(root: ET.Element, config: UnattendConfig,
+              architectures: tuple[str, ...]) -> None:
     has_oobe = any((
         config.color_depth is not None, config.horizontal_resolution is not None,
         config.refresh_rate is not None, config.manufacturer, config.model,
@@ -199,106 +224,105 @@ def _add_oobe(root: ET.Element, config: UnattendConfig, architecture: str) -> No
     if not has_oobe:
         return
     settings = ET.SubElement(root, _q("settings"), {"pass": "oobeSystem"})
-    component = _component(settings, "Microsoft-Windows-Shell-Setup", architecture)
+    for architecture in architectures:
+        component = _component(settings, "Microsoft-Windows-Shell-Setup", architecture)
 
-    if any((config.color_depth is not None, config.horizontal_resolution is not None,
-            config.refresh_rate is not None)):
-        display = ET.SubElement(component, _q("Display"))
-        if config.color_depth is not None:
-            _text(display, "ColorDepth", config.color_depth)
-        if config.horizontal_resolution is not None:
-            _text(display, "HorizontalResolution", config.horizontal_resolution)
-            _text(display, "VerticalResolution", config.vertical_resolution)
-        if config.refresh_rate is not None:
-            _text(display, "RefreshRate", config.refresh_rate)
+        if any((config.color_depth is not None, config.horizontal_resolution is not None,
+                config.refresh_rate is not None)):
+            display = ET.SubElement(component, _q("Display"))
+            if config.color_depth is not None:
+                _text(display, "ColorDepth", config.color_depth)
+            if config.horizontal_resolution is not None:
+                _text(display, "HorizontalResolution", config.horizontal_resolution)
+                _text(display, "VerticalResolution", config.vertical_resolution)
+            if config.refresh_rate is not None:
+                _text(display, "RefreshRate", config.refresh_rate)
 
-    if any((config.manufacturer, config.model, config.support_hours,
-            config.support_phone, config.support_url, config.logo)):
-        oem = ET.SubElement(component, _q("OEMInformation"))
-        for tag, value in (
-            ("Model", config.model), ("SupportHours", config.support_hours),
-            ("SupportPhone", config.support_phone), ("SupportURL", config.support_url),
-            ("Manufacturer", config.manufacturer), ("Logo", config.logo),
-        ):
-            if value:
-                _text(oem, tag, value)
+        if any((config.manufacturer, config.model, config.support_hours,
+                config.support_phone, config.support_url, config.logo)):
+            oem = ET.SubElement(component, _q("OEMInformation"))
+            for tag, value in (
+                ("Model", config.model), ("SupportHours", config.support_hours),
+                ("SupportPhone", config.support_phone), ("SupportURL", config.support_url),
+                ("Manufacturer", config.manufacturer), ("Logo", config.logo),
+            ):
+                if value:
+                    _text(oem, tag, value)
 
-    if any((config.accept_eula, config.hide_wireless_setup, config.network_location,
-            config.protect_your_pc is not None)):
-        oobe = ET.SubElement(component, _q("OOBE"))
-        if config.accept_eula:
-            _text(oobe, "HideEULAPage", "true")
-        if config.hide_wireless_setup:
-            _text(oobe, "HideWirelessSetupInOOBE", "true")
-        if config.network_location:
-            _text(oobe, "NetworkLocation", config.network_location)
-        if config.protect_your_pc is not None:
-            _text(oobe, "ProtectYourPC", config.protect_your_pc)
+        if any((config.accept_eula, config.hide_wireless_setup, config.network_location,
+                config.protect_your_pc is not None)):
+            oobe = ET.SubElement(component, _q("OOBE"))
+            if config.accept_eula:
+                _text(oobe, "HideEULAPage", "true")
+            if config.hide_wireless_setup:
+                _text(oobe, "HideWirelessSetupInOOBE", "true")
+            if config.network_location:
+                _text(oobe, "NetworkLocation", config.network_location)
+            if config.protect_your_pc is not None:
+                _text(oobe, "ProtectYourPC", config.protect_your_pc)
 
-    if config.owner:
-        _text(component, "RegisteredOwner", config.owner)
-    if config.organization:
-        _text(component, "RegisteredOrganization", config.organization)
+        if config.owner:
+            _text(component, "RegisteredOwner", config.owner)
+        if config.organization:
+            _text(component, "RegisteredOrganization", config.organization)
 
-    if config.profiles_directory or config.program_data:
-        folders = ET.SubElement(component, _q("FolderLocations"))
-        if config.profiles_directory:
-            _text(folders, "ProfilesDirectory", config.profiles_directory)
-        if config.program_data:
-            _text(folders, "ProgramData", config.program_data)
+        if config.profiles_directory or config.program_data:
+            folders = ET.SubElement(component, _q("FolderLocations"))
+            if config.profiles_directory:
+                _text(folders, "ProfilesDirectory", config.profiles_directory)
+            if config.program_data:
+                _text(folders, "ProgramData", config.program_data)
 
-    if config.admin_password or config.local_accounts:
-        accounts = ET.SubElement(component, _q("UserAccounts"))
-        if config.admin_password:
-            admin = ET.SubElement(accounts, _q("AdministratorPassword"))
-            _text(admin, "Value", config.admin_password)
-            _text(admin, "PlainText", "true")
-        if config.local_accounts:
-            local_accounts = ET.SubElement(accounts, _q("LocalAccounts"))
-            for account in config.local_accounts:
-                item = ET.SubElement(local_accounts, _q("LocalAccount"), {_wcm("action"): "add"})
-                _text(item, "Name", account.username)
-                _text(item, "Group", account.group)
-                password = ET.SubElement(item, _q("Password"))
-                value = ET.SubElement(password, _q("Value"))
-                value.text = account.password or None
-                if account.password:
-                    _text(password, "PlainText", "true")
-                _text(item, "DisplayName", account.display_name or account.username)
-                _text(item, "Description", account.description or account.username)
+        if config.admin_password or config.local_accounts:
+            accounts = ET.SubElement(component, _q("UserAccounts"))
+            if config.admin_password:
+                admin = ET.SubElement(accounts, _q("AdministratorPassword"))
+                _text(admin, "Value", config.admin_password)
+                _text(admin, "PlainText", "true")
+            if config.local_accounts:
+                local_accounts = ET.SubElement(accounts, _q("LocalAccounts"))
+                for account in config.local_accounts:
+                    item = ET.SubElement(local_accounts, _q("LocalAccount"), {_wcm("action"): "add"})
+                    _text(item, "Name", account.username)
+                    _text(item, "Group", account.group)
+                    password = ET.SubElement(item, _q("Password"))
+                    value = ET.SubElement(password, _q("Value"))
+                    value.text = account.password or None
+                    if account.password:
+                        _text(password, "PlainText", "true")
+                    _text(item, "DisplayName", account.display_name or account.username)
+                    _text(item, "Description", account.description or account.username)
 
-    if config.autologon_user:
-        autologon = ET.SubElement(component, _q("AutoLogon"))
-        password = ET.SubElement(autologon, _q("Password"))
-        password_value = config.autologon_password
-        if not password_value:
-            for account in config.local_accounts:
-                if account.username.casefold() == config.autologon_user.casefold():
-                    password_value = account.password
-                    break
-        if not password_value and config.autologon_user.casefold() == "administrator":
-            password_value = config.admin_password
-        value = ET.SubElement(password, _q("Value"))
-        value.text = password_value or None
-        if password_value:
-            _text(password, "PlainText", "true")
-        _text(autologon, "Enabled", "true")
-        _text(autologon, "LogonCount", config.logon_count or 9999999)
-        _text(autologon, "Username", config.autologon_user)
+        if config.autologon_user:
+            autologon = ET.SubElement(component, _q("AutoLogon"))
+            password = ET.SubElement(autologon, _q("Password"))
+            password_value = config.autologon_password
+            if not password_value:
+                for account in config.local_accounts:
+                    if account.username.casefold() == config.autologon_user.casefold():
+                        password_value = account.password
+                        break
+            if not password_value and config.autologon_user.casefold() == "administrator":
+                password_value = config.admin_password
+            value = ET.SubElement(password, _q("Value"))
+            value.text = password_value or None
+            if password_value:
+                _text(password, "PlainText", "true")
+            _text(autologon, "Enabled", "true")
+            _text(autologon, "LogonCount", config.logon_count or 9999999)
+            _text(autologon, "Username", config.autologon_user)
 
-    if config.time_zone:
-        _text(component, "TimeZone", config.time_zone)
+        if config.time_zone:
+            _text(component, "TimeZone", config.time_zone)
 
 
 def generate_unattend(config: UnattendConfig) -> str:
     validate_config(config)
+    architectures = _architectures(config.architecture)
     root = ET.Element(_q("unattend"))
-    for architecture in _architectures(config.architecture):
-        _add_windows_pe(root, config, architecture)
-    for architecture in _architectures(config.architecture):
-        _add_specialize(root, config, architecture)
-    for architecture in _architectures(config.architecture):
-        _add_oobe(root, config, architecture)
+    _add_windows_pe(root, config, architectures)
+    _add_specialize(root, config, architectures)
+    _add_oobe(root, config, architectures)
     ET.indent(root, space="    ")
     return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(
         root, encoding="unicode", short_empty_elements=True
@@ -310,12 +334,13 @@ def write_unattend(config: UnattendConfig, destination: str | Path, *,
     target = Path(destination).expanduser().resolve()
     if target.suffix.lower() != ".xml" or not target.parent.is_dir():
         raise ValueError("Destination must be an .xml file in an existing directory.")
-    if target.exists() and not overwrite:
-        raise ValueError(f"Refusing to overwrite existing file: {target}")
     xml_text = generate_unattend(config)
-    # Validate the generated document before writing it to disk.
     ET.fromstring(xml_text)
-    target.write_text(xml_text, encoding="utf-8", newline="\n")
+    if overwrite:
+        target.write_text(xml_text, encoding="utf-8", newline="\n")
+    else:
+        with target.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(xml_text)
     return target
 
 
