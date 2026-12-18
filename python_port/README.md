@@ -118,6 +118,18 @@ py -3 -m python_port package-remove "Exact-Package-Identity" --image C:\WIMMount
 
 Be careful with package and feature changes. Removing servicing packages can make an image unserviceable or remove functionality required by Windows.
 
+
+
+## Unattended answer files
+
+The port includes a generator based on the original unattended creator. Start with the example JSON configuration, adjust it, and generate an `Autounattend.xml`:
+
+```powershell
+py -3 -m python_port unattend-create python_port\unattend.example.json D:\output\Autounattend.xml
+```
+
+The desktop interface also has an **Unattended** tab for common setup settings. Advanced local account and password fields are available through JSON. **Windows Setup answer files can contain plaintext passwords.** Store the file securely and remove it from the USB/DVD after installation. The generator refuses to overwrite an existing XML file unless `--overwrite` is supplied.
+
 ## ISO creation
 
 ISO creation requires `oscdimg.exe` from the Windows ADK Deployment Tools. A data ISO can be created without boot files:
