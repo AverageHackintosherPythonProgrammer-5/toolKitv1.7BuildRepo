@@ -1,7 +1,8 @@
-"""ISO creation and inspection helpers using Windows' native imaging tools."""
+"""ISO creation helpers using Windows ADK Oscdimg."""
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 from .windows import ToolkitError, is_windows, run_command
@@ -10,8 +11,6 @@ from .windows import ToolkitError, is_windows, run_command
 def find_oscdimg() -> str:
     if not is_windows():
         raise ToolkitError("ISO creation is available on Windows only.")
-    import shutil
-
     found = shutil.which("oscdimg.exe") or shutil.which("oscdimg")
     if found:
         return found
@@ -19,17 +18,12 @@ def find_oscdimg() -> str:
         Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")),
         Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
     ]
-    candidates = []
+    relative = Path("Windows Kits") / "10" / "Assessment and Deployment Kit" / "Deployment Tools"
     for root in roots:
-        candidates.extend(root.glob(
-            r"Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
-        ))
-        candidates.extend(root.glob(
-            r"Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\x86\Oscdimg\oscdimg.exe"
-        ))
-    for candidate in candidates:
-        if candidate.is_file():
-            return str(candidate)
+        for architecture in ("amd64", "x86"):
+            candidate = root / relative / architecture / "Oscdimg" / "oscdimg.exe"
+            if candidate.is_file():
+                return str(candidate)
     raise ToolkitError(
         "oscdimg.exe was not found. Install the Windows ADK Deployment Tools "
         "or add the Oscdimg folder to PATH."
@@ -48,7 +42,8 @@ def create_iso(source_dir: str | Path, output_iso: str | Path, *,
     if target.suffix.lower() != ".iso" or target.exists() or not target.parent.is_dir():
         raise ToolkitError("Output must be a new .iso file in an existing directory.")
     label = volume_label.strip()
-    if not label or len(label) > 32 or any(c in label for c in '\\"/\\:*?<>|'):
+    invalid = ('\\', '"', '/', ':', '*', '?', '<', '>', '|')
+    if not label or len(label) > 32 or any(c in label for c in invalid):
         raise ToolkitError("Volume label must be 1-32 characters and contain no ISO-invalid characters.")
     if bool(bios_boot) != bool(efi_boot):
         raise ToolkitError("Provide both BIOS and EFI boot image paths, or neither.")
