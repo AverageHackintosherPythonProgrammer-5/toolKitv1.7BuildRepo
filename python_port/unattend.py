@@ -488,12 +488,12 @@ def save_config_json(config: UnattendConfig, destination: str | Path, *,
     target = Path(destination).expanduser().resolve()
     if target.suffix.lower() != ".json" or not target.parent.is_dir():
         raise ValueError("Destination must be a .json file in an existing directory.")
-    serialized = json.dumps(asdict(config), indent=2, ensure_ascii=False) + "\\n"
+    serialized = json.dumps(asdict(config), indent=2, ensure_ascii=False) + "\n"
     if overwrite:
-        target.write_text(serialized, encoding="utf-8", newline="\\n")
+        target.write_text(serialized, encoding="utf-8", newline="\n")
     else:
         try:
-            with target.open("x", encoding="utf-8", newline="\\n") as stream:
+            with target.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(serialized)
         except FileExistsError as exc:
             raise ValueError(f"Refusing to overwrite existing file: {target}") from exc
