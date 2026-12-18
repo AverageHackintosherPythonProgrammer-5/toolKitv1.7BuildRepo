@@ -116,8 +116,8 @@ class ToolkitGUI:
         ttk.Label(frame, text="Python continuation of the original WinToolkit image and maintenance tools.",
                   wraplength=850).pack(anchor="w", pady=(4, 18))
         ttk.Label(frame, text="System summary", font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        self._button(frame, 0, "Refresh system information",
-                     lambda: system_summary())
+        ttk.Button(frame, text="Refresh system information",
+                   command=lambda: self._run("System information", system_summary)).pack(anchor="w", pady=8)
         ttk.Label(frame, text=(
             "Windows servicing operations use the Microsoft DISM, PnPUtil, PowerShell and ADK tools.\n"
             "The application does not silently elevate itself. Open it from an elevated terminal for\n"
@@ -155,6 +155,8 @@ class ToolkitGUI:
         self._button(frame, 14, "Split WIM into SWM parts",
                      lambda: split_image(image.get(), target.get()))
         self._button(frame, 15, "List mounted images", list_mounted_images)
+        self._button(frame, 16, "Merge selected SWM index into a WIM",
+                     lambda: export_swm_index(image.get(), target.get(), int(index.get())))
 
     def _drivers(self) -> None:
         frame = self._tab("Drivers")
