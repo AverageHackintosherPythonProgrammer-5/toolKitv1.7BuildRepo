@@ -339,8 +339,11 @@ def write_unattend(config: UnattendConfig, destination: str | Path, *,
     if overwrite:
         target.write_text(xml_text, encoding="utf-8", newline="\n")
     else:
-        with target.open("x", encoding="utf-8", newline="\n") as stream:
-            stream.write(xml_text)
+        try:
+            with target.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(xml_text)
+        except FileExistsError as exc:
+            raise ValueError(f"Refusing to overwrite existing file: {target}") from exc
     return target
 
 
