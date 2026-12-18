@@ -59,6 +59,8 @@ def extract_msu_cabs(package: str | Path, destination: str | Path) -> list[Path]
     """Extract CAB payloads from an MSU to an existing empty folder."""
     require_windows()
     msu = validate_update(package)
+    if msu.suffix.lower() != ".msu":
+        raise ToolkitError("CAB extraction expects an .msu package.")
     out = Path(destination).expanduser().resolve()
     if not out.is_dir():
         raise ToolkitError(f"Destination directory does not exist: {out}")
