@@ -1,4 +1,4 @@
-# WinToolkit Python v0.4.1
+# WinToolkit Python v0.5.0
 
 A Python-based Windows image-servicing and maintenance toolkit. This is the minimal runtime source package; it excludes the original C# project and development-only files.
 
@@ -6,10 +6,10 @@ A Python-based Windows image-servicing and maintenance toolkit. This is the mini
 
 **You don't need Git or Visual Studio.**
 
-1. Download this branch as a ZIP: [Download WinToolkit Python v0.4.1](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/archive/refs/heads/release-v0.4.1.zip).
+1. Download this branch as a ZIP: [Download WinToolkit Python v0.5.0](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/archive/refs/heads/release-v0.5.0.zip).
 2. Right-click the ZIP and choose **Extract All**.
 3. Open the extracted folder. You should see `Install-and-Run.bat` and `pyproject.toml` together.
-4. Double-click `Install-and-Run.bat`. It installs the package and starts the GUI. The GUI now includes a **Customize Windows** tab with 35 selectable offline-image tweaks, optional Windows 7 logon JPG, Normal/Debug mode, and a START button that turns green on success, yellow when options are skipped, or red on error.
+4. Double-click `Install-and-Run.bat`. It installs the package and starts the GUI. The GUI now includes a **Customize Windows** tab with 200+ selectable offline-image customizations, optional Windows 7 logon JPG, Release/Debug startup choice, theme auto-detection and saved GUI settings, and a START button that turns green on success, yellow when options are skipped, or red on error.
 
 If Windows reports that Python is missing, install Python 3.10 or newer from [python.org](https://www.python.org/downloads/windows/). Keep the Python launcher and Tcl/Tk options enabled during installation. Then double-click the batch file again.
 
@@ -65,4 +65,4 @@ This is still a work in progress. Some legacy WinToolkit features have not been 
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
-\n\n## Customization tab (v0.4.1)\n\nSelect a mounted Windows image root (the folder containing `Windows\\System32\\config`), tick only the changes you want, optionally choose a Windows 7 logon `.jpg`, choose Normal or Debug/verbose, and press **START**. Registry hives are backed up under `WinToolkit-Backups` before changes. The Windows 7 logon JPG must be 256 KiB or smaller; the feature is skipped if the target is not identified as Windows 7. Some choices are restrictive (such as disabling Task Manager or Registry Editor), so only select them intentionally.\n
+\n\n## Customization tab (v0.5.0)\n\nSelect a mounted Windows image root (the folder containing `Windows\\System32\\config`), tick only the changes you want, optionally choose a Windows 7 logon `.jpg`, choose Normal or Debug/verbose, and press **START**. Registry hives are backed up under `WinToolkit-Backups` before changes. The Windows 7 logon JPG must be 256 KiB or smaller; the feature is skipped if the target is not identified as Windows 7. Some choices are restrictive (such as disabling Task Manager or Registry Editor), so only select them intentionally.\n
