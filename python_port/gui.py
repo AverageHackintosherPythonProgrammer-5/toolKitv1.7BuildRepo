@@ -19,6 +19,7 @@ from .iso import create_iso
 from .maintenance import iso_dismount, iso_mount, volumes
 from .registry import query_offline_hive
 from .updates import install_update, remove_update
+from .unattend import UnattendConfig, write_unattend
 from .windows import ToolkitError, system_summary
 from .wim_ops import export_swm_index, set_image_metadata, split_image
 
@@ -45,6 +46,7 @@ class ToolkitGUI:
         self._components()
         self._iso()
         self._registry()
+        self._unattend()
 
     def _log(self, message: str) -> None:
         self.output.configure(state="normal")
@@ -220,6 +222,47 @@ class ToolkitGUI:
                                         bios_boot=bios.get() or None, efi_boot=efi.get() or None))
         self._button(frame, 8, "Mount ISO", lambda: iso_mount(mounted.get()))
         self._button(frame, 9, "Dismount ISO", lambda: iso_dismount(mounted.get()))
+
+
+    def _unattend(self) -> None:
+        frame = self._tab("Unattended")
+        architecture = self._field(frame, 0, "Architecture", default="both")
+        product_key = self._field(frame, 1, "Product key (optional)")
+        computer = self._field(frame, 2, "Computer name")
+        timezone = self._field(frame, 3, "Windows time-zone ID")
+        owner = self._field(frame, 4, "Registered owner")
+        organization = self._field(frame, 5, "Organization")
+        network = self._field(frame, 6, "Network location (Home / Work / Public)")
+        output = self._field(frame, 7, "Output XML path", browse="save")
+        accept = tk.BooleanVar(value=False)
+        skip_activation = tk.BooleanVar(value=False)
+        hide_wireless = tk.BooleanVar(value=False)
+        ttk.Checkbutton(frame, text="Accept EULA", variable=accept).grid(row=8, column=1, sticky="w", pady=4)
+        ttk.Checkbutton(frame, text="Skip auto-activation (requires product key)",
+                        variable=skip_activation).grid(row=9, column=1, sticky="w", pady=4)
+        ttk.Checkbutton(frame, text="Hide wireless setup in OOBE",
+                        variable=hide_wireless).grid(row=10, column=1, sticky="w", pady=4)
+        ttk.Label(frame, text=(
+            "This generates a Windows Setup answer file. For local users and passwords, "
+            "use the JSON configuration option in the CLI; passwords are written as plaintext."
+        ), wraplength=760).grid(row=11, column=0, columnspan=3, sticky="w", pady=12)
+
+        def create_answer_file() -> Path:
+            config = UnattendConfig(
+                architecture=architecture.get().strip().lower(),
+                accept_eula=accept.get(),
+                product_key=product_key.get().strip(),
+                skip_auto_activation=skip_activation.get(),
+                computer_name=computer.get().strip(),
+                time_zone=timezone.get().strip(),
+                owner=owner.get().strip(),
+                organization=organization.get().strip(),
+                network_location=network.get().strip(),
+                hide_wireless_setup=hide_wireless.get(),
+            )
+            return write_unattend(config, output.get())
+
+        self._button(frame, 12, "Create Autounattend.xml", create_answer_file)
 
     def _registry(self) -> None:
         frame = self._tab("Offline Registry")
