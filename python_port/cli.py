@@ -16,6 +16,7 @@ from .iso import create_iso
 from .maintenance import iso_dismount, iso_mount, volumes
 from .registry import delete_offline_value, query_offline_hive, set_offline_value
 from .updates import extract_msu_cabs, install_update, remove_update
+from .unattend import load_config, write_unattend
 from .utilities import file_hash, search_files
 from .wim_ops import export_swm_index, set_image_metadata, split_image
 from .windows import ToolkitError, system_summary
@@ -149,6 +150,12 @@ def build_parser() -> argparse.ArgumentParser:
     checksum = commands.add_parser("hash", help="Calculate a file checksum")
     checksum.add_argument("file")
     checksum.add_argument("--algorithm", choices=("sha256", "sha1", "md5"), default="sha256")
+    unattend = commands.add_parser("unattend-create", help="Generate an Autounattend.xml from a JSON config")
+    unattend.add_argument("config_json")
+    unattend.add_argument("output_xml")
+    unattend.add_argument("--overwrite", action="store_true",
+                          help="Replace an existing output XML file")
+
     search = commands.add_parser("search-files", help="Search a directory tree for a filename pattern")
     search.add_argument("directory")
     search.add_argument("pattern", nargs="?", default="*")
@@ -223,6 +230,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "registry-delete":
             print(delete_offline_value(args.hive, args.subkey, args.value_name,
                                        backup_file=args.backup, confirmed=args.yes))
+        elif args.command == "unattend-create":
+            result = write_unattend(load_config(args.config_json), args.output_xml,
+                                    overwrite=args.overwrite)
+            print(f"Created {result}")
+            print("Note: passwords in the answer file are stored as plaintext; protect and remove the XML after setup.")
         elif args.command == "hash":
             print(file_hash(args.file, args.algorithm))
         elif args.command == "search-files":
