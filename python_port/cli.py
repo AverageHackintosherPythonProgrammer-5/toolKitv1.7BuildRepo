@@ -16,7 +16,7 @@ from .iso import create_iso
 from .maintenance import iso_dismount, iso_mount, volumes
 from .registry import delete_offline_value, query_offline_hive, set_offline_value
 from .updates import extract_msu_cabs, install_update, remove_update
-from .unattend import load_config, write_unattend
+from .unattend import import_unattend, load_config, save_config_json, write_unattend
 from .utilities import file_hash, search_files
 from .wim_ops import export_swm_index, set_image_metadata, split_image
 from .windows import ToolkitError, system_summary
@@ -150,6 +150,11 @@ def build_parser() -> argparse.ArgumentParser:
     checksum = commands.add_parser("hash", help="Calculate a file checksum")
     checksum.add_argument("file")
     checksum.add_argument("--algorithm", choices=("sha256", "sha1", "md5"), default="sha256")
+    import_xml = commands.add_parser("unattend-import", help="Import an Autounattend.xml into editable JSON")
+    import_xml.add_argument("input_xml")
+    import_xml.add_argument("output_json")
+    import_xml.add_argument("--overwrite", action="store_true")
+
     unattend = commands.add_parser("unattend-create", help="Generate an Autounattend.xml from a JSON config")
     unattend.add_argument("config_json")
     unattend.add_argument("output_xml")
@@ -230,6 +235,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "registry-delete":
             print(delete_offline_value(args.hive, args.subkey, args.value_name,
                                        backup_file=args.backup, confirmed=args.yes))
+        elif args.command == "unattend-import":
+            result = save_config_json(import_unattend(args.input_xml), args.output_json,
+                                      overwrite=args.overwrite)
+            print(f"Imported settings to {result}")
         elif args.command == "unattend-create":
             result = write_unattend(load_config(args.config_json), args.output_xml,
                                     overwrite=args.overwrite)
