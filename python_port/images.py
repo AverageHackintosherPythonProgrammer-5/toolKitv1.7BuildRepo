@@ -1,7 +1,6 @@
-"""WIM/ESD image operations backed by DISM."""
+"""WIM/ESD/SWM image operations backed by DISM."""
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from .windows import ToolkitError, dism, is_admin, require_windows
@@ -19,11 +18,17 @@ def validate_image(image: str | Path) -> Path:
     return path.resolve()
 
 
+def _image_info_args(path: Path) -> list[str]:
+    args = ["/English", "/Get-WimInfo", f"/WimFile:{path}"]
+    if path.suffix.lower() == ".swm":
+        args.append(f"/SWMFile:{path.with_name(path.stem + '*.swm')}")
+    return args
+
+
 def image_info(image: str | Path) -> str:
     require_windows()
     path = validate_image(image)
-    result = dism("/English", "/Get-WimInfo", f"/WimFile:{path}")
-    return result.stdout.strip()
+    return dism(*_image_info_args(path)).stdout.strip()
 
 
 def image_index_info(image: str | Path, index: int) -> str:
@@ -31,8 +36,9 @@ def image_index_info(image: str | Path, index: int) -> str:
     if index < 1:
         raise ToolkitError("Image index must be 1 or greater.")
     path = validate_image(image)
-    result = dism("/English", "/Get-WimInfo", f"/WimFile:{path}", f"/Index:{index}")
-    return result.stdout.strip()
+    args = _image_info_args(path)
+    args.append(f"/Index:{index}")
+    return dism(*args).stdout.strip()
 
 
 def _require_admin() -> None:
@@ -56,13 +62,17 @@ def mount_image(image: str | Path, index: int, mount_dir: str | Path,
         raise ToolkitError(f"Mount directory must be empty: {mount}")
     args = ["/Mount-Image", f"/ImageFile:{path}", f"/Index:{index}",
             f"/MountDir:{mount}"]
+    if path.suffix.lower() == ".swm":
+        args.append(f"/SWMFile:{path.with_name(path.stem + '*.swm')}")
     if read_only:
         args.append("/ReadOnly")
     return dism(*args, timeout=60 * 60).stdout.strip()
 
 
-def unmount_image(mount_dir: str | Path, *, commit: bool = False) -> str:
+def unmount_image(mount_dir: str | Path, *, commit: bool | None = None) -> str:
     _require_admin()
+    if commit is None:
+        raise ToolkitError("Choose explicitly: commit changes with --commit or discard them with --discard.")
     mount = Path(mount_dir).expanduser().resolve()
     if not mount.exists() or not mount.is_dir():
         raise ToolkitError(f"Mount directory does not exist: {mount}")
@@ -80,7 +90,7 @@ def export_image(image: str | Path, index: int, destination: str | Path,
         raise ToolkitError("Compression must be max, fast, none, or recovery.")
     source = validate_image(image)
     target = Path(destination).expanduser().resolve()
-    if target.exists() and target.is_dir():
+    if target.is_dir():
         raise ToolkitError("Destination must be a file path, not a directory.")
     if target.suffix.lower() not in {".wim", ".esd"}:
         raise ToolkitError("Destination extension must be .wim or .esd.")
@@ -88,11 +98,12 @@ def export_image(image: str | Path, index: int, destination: str | Path,
         raise ToolkitError(f"Destination folder does not exist: {target.parent}")
     if target.exists():
         raise ToolkitError(f"Destination already exists; refusing to overwrite: {target}")
-    return dism(
-        "/Export-Image", f"/SourceImageFile:{source}", f"/SourceIndex:{index}",
-        f"/DestinationImageFile:{target}", f"/Compress:{compression}",
-        timeout=60 * 60,
-    ).stdout.strip()
+    args = ["/Export-Image", f"/SourceImageFile:{source}",
+            f"/SourceIndex:{index}", f"/DestinationImageFile:{target}",
+            f"/Compress:{compression}"]
+    if source.suffix.lower() == ".swm":
+        args.append(f"/SWMFile:{source.with_name(source.stem + '*.swm')}")
+    return dism(*args, timeout=60 * 60).stdout.strip()
 
 
 def list_mounted_images() -> str:
