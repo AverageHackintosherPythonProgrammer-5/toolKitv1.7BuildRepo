@@ -345,12 +345,21 @@ def run_setup(*, parent: Any = None, install_adk: bool | None = None,
 
 
 def run_first_start_setup(parent: Any = None) -> str | None:
-    """Only run the installation wizard once per user; checks still run on demand."""
+    """Run once per user, deferring the optional ADK prompt in non-interactive shells."""
     state = load_state()
-    if state.get("first_run_setup_version") == __version__:
+    needs_gui_prompt = parent is not None and state.get("adk_prompt_deferred", False)
+    if state.get("first_run_setup_version") == __version__ and not needs_gui_prompt:
         return None
+
+    deferred = False
+    if parent is None and is_windows() and not sys.stdin.isatty():
+        adk = next((item for item in detect_prerequisites()
+                    if item.name == "Oscdimg (Windows ADK)"), None)
+        deferred = bool(adk and not adk.available)
+
     result = run_setup(parent=parent)
     state["first_run_setup_version"] = __version__
+    state["adk_prompt_deferred"] = deferred
     state["last_setup_result"] = result
     save_state(state)
     return result
