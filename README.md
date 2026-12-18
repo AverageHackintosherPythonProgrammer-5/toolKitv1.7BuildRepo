@@ -34,6 +34,11 @@ wintoolkit-py --help
 wintoolkit-py-gui
 ```
 
+On first launch, follow the prerequisite setup prompt. To check again later, run `wintoolkit-py setup --check-only`; to install the optional ISO build tools, run `wintoolkit-py setup --install-adk`.
+
+```
+```
+
 Or run from source without installing:
 
 ```powershell
@@ -45,7 +50,7 @@ Start with [the Python port README](python_port/README.md) for setup, commands, 
 
 ## Compatibility and safety
 
-The Python implementation is a modernized port, not a byte-for-byte translation or a complete replacement for every legacy form. Some old workflows remain unported. System servicing operations require the relevant Windows tools and an elevated terminal.
+The Python implementation is a modernized port, not a byte-for-byte translation or a complete replacement for every legacy form. Some old workflows remain unported. On first GUI launch, its setup manager checks Python packaging tools and offers to install Microsoft's ADK Deployment Tools for ISO creation. System servicing operations require the relevant Windows tools and an elevated terminal.
 
 The project uses explicit confirmation for destructive operations, never silently commits/discards a mounted image, and refuses to overwrite existing image/ISO output files by default. Unattended answer files can contain plaintext passwords; protect them and remove them from installation media after setup.
 
