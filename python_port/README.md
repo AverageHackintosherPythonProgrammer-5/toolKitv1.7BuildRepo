@@ -2,7 +2,7 @@
 
 A Python continuation of the original WinToolkit v1 project. The C# project remains in the repository as the reference implementation; this folder contains a modular Python port of its Windows servicing workflows.
 
-The current Python version is **0.4.1**. It includes a command-line interface and an early Tkinter desktop interface. This is a featureful development port, not yet a complete replacement for every WinToolkit form.
+The current Python version is **0.5.0**. It includes a command-line interface and an early Tkinter desktop interface. This is a featureful development port, not yet a complete replacement for every WinToolkit form.
 
 ## Main features ported so far
 
@@ -17,7 +17,7 @@ The current Python version is **0.4.1**. It includes a command-line interface an
 | Registry tools | Inspect offline hives; edit values only after saving a binary hive backup |
 | Core helpers | File hashing/comparison, directory search/copy/move, size formatting and path helpers |
 
-The GUI exposes image, driver, update, component, ISO, unattended setup and offline registry inspection tasks. v0.4.1 adds a Customize Windows tab with 35 selectable registry tweaks, optional Windows 7 OEM logon wallpaper, Normal/Debug mode, and a single START action. Registry hives are backed up before applying selected tweaks. Unsupported or version-incompatible options are reported as skipped.
+The GUI exposes image, driver, update, component, ISO, unattended setup and offline registry inspection tasks. v0.5.0 expands the Customize Windows tab to 200+ selectable policy and preference customizations, optional Windows 7 OEM logon wallpaper, Release/Debug startup selection, Auto/Light/Dark themes, and saved GUI preferences, and a single START action. Registry hives are backed up before applying selected tweaks. Unsupported or version-incompatible options are reported as skipped.
 
 ## Requirements
 
@@ -201,4 +201,4 @@ The tests cover argument handling, safe subprocess invocation, hashing and basic
 ## License and source
 
 The original repository contains the GNU General Public License v3. This port is licensed under GPL-3.0. Review the repository's `LICENSE` before redistribution. The original C# source is retained as the feature and behavior reference.
-\n\n## Offline customization tab (v0.4.1)\n\nSelect the root of a mounted Windows image (not the live `C:\\Windows` folder unless it is an offline image mounted there). Choose tweaks, optionally select a `.jpg`/`.jpeg` for Windows 7 logon background, then press **START**. The logon image must be at most 256 KiB and is installed as `Windows\\System32\\oobe\\info\\backgrounds\\backgroundDefault.jpg`; the tool enables `OEMBackground` in the offline SOFTWARE hive. A copy of the old wallpaper is retained if present. Hive backups are stored in `WinToolkit-Backups`. Normal mode logs applied actions; Debug/verbose adds extra detail. The START button is green for success, yellow if any selection was skipped, and red on error.\n\nThe 35 options cover Explorer visibility/behavior, AutoPlay, recent-document behavior, selected system restrictions, Windows 10+ suggestions/Spotlight/privacy policies, Cortana/web search policy, and Windows Error Reporting. Version-specific items are skipped when the target build is older. Some options restrict administrative tools or UI functions and should be selected only when intended. The customization engine requires Windows and an elevated process; it modifies only the selected mounted image.\n
+\n\n## Offline customization tab (v0.5.0)\n\nSelect the root of a mounted Windows image (not the live `C:\\Windows` folder unless it is an offline image mounted there). Choose tweaks, optionally select a `.jpg`/`.jpeg` for Windows 7 logon background, then press **START**. The logon image must be at most 256 KiB and is installed as `Windows\\System32\\oobe\\info\\backgrounds\\backgroundDefault.jpg`; the tool enables `OEMBackground` in the offline SOFTWARE hive. A copy of the old wallpaper is retained if present. Hive backups are stored in `WinToolkit-Backups`. Normal mode logs applied actions; Debug/verbose adds extra detail. The START button is green for success, yellow if any selection was skipped, and red on error.\n\nThe 200+ options cover Explorer visibility/behavior, AutoPlay, recent-document behavior, selected system restrictions, Windows 10+ suggestions/Spotlight/privacy policies, Cortana/web search policy, and Windows Error Reporting. Version-specific items are skipped when the target build is older. Some options restrict administrative tools or UI functions and should be selected only when intended. The customization engine requires Windows and an elevated process; it modifies only the selected mounted image.\n
