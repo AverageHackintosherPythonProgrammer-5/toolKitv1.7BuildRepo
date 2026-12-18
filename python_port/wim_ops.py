@@ -18,8 +18,8 @@ def set_image_metadata(image: str | Path, index: int, *,
                        description: str | None = None) -> str:
     _require_admin()
     source = validate_image(image)
-    if source.suffix.lower() not in {".wim", ".esd"}:
-        raise ToolkitError("Image metadata can only be changed on a WIM or ESD file.")
+    if source.suffix.lower() != ".wim":
+        raise ToolkitError("Image metadata changes currently support WIM files only.")
     if index < 1 or (name is None and description is None):
         raise ToolkitError("Provide a valid image index and at least one metadata field.")
     args = ["/Set-Image", f"/ImageFile:{source}", f"/Index:{index}"]
@@ -47,7 +47,6 @@ def split_image(image: str | Path, output_swm: str | Path, *,
         raise ToolkitError("The output pattern must end in .swm (for example install.swm).")
     if not first.parent.is_dir():
         raise ToolkitError(f"Output directory does not exist: {first.parent}")
-    # DISM derives install2.swm, install3.swm, etc. from this first-part name.
     pattern = first.with_name(first.stem + "*.swm")
     if list(first.parent.glob(pattern.name)):
         raise ToolkitError("Output SWM parts already exist; choose another output name.")
@@ -71,7 +70,7 @@ def export_swm_index(first_part: str | Path, destination_wim: str | Path,
         raise ToolkitError("Destination must be a new .wim file in an existing directory.")
     pattern = first.with_name(first.stem + "*.swm")
     parts = list(first.parent.glob(pattern.name))
-    if first not in parts or not parts:
+    if first not in parts:
         raise ToolkitError("No matching split-WIM parts were found.")
     return dism("/Export-Image", f"/SourceImageFile:{first}",
                 f"/SWMFile:{pattern}", f"/SourceIndex:{index}",
