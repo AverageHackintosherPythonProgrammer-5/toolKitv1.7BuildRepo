@@ -9,6 +9,12 @@
 - Settings are saved in the current user's %APPDATA%\\WinToolkit\\settings.json.
 - Added a catalog test requiring at least 200 unique IDs and retained the Windows build compatibility checks.
 
+## GUI appearance follow-up
+
+- Fixed Dark mode coverage for classic Tkinter widgets that were keeping white backgrounds, especially the customization canvas and entry/text controls.
+- Applied the selected palette after the main GUI widgets are created, so the classic controls inherit the right colors too.
+- Dark-mode panels now use a softer charcoal gray (`#2b3036`); Light mode is unchanged.
+
 ## Research and source policy
 
 The expanded policy list is based primarily on Microsoft Learn's Policy CSP and ADMX policy documentation. Each item is opt-in; the GUI does not apply all options automatically. Registry policies can have edition/build requirements, and some deliberately restrictive options can hide system tools, limit app permissions, or change update behavior. Review the label before selecting it.
