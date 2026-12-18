@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
-from pathlib import Path
 
 from . import __version__
 from .components import change_feature, list_features, list_packages, remove_package
@@ -15,14 +13,15 @@ from .images import (
     mount_image, unmount_image,
 )
 from .iso import create_iso
-from .maintenance import features, iso_dismount, iso_mount, packages, volumes
+from .maintenance import iso_dismount, iso_mount, volumes
 from .registry import delete_offline_value, query_offline_hive, set_offline_value
 from .updates import extract_msu_cabs, install_update, remove_update
+from .utilities import file_hash, search_files
 from .wim_ops import export_swm_index, set_image_metadata, split_image
 from .windows import ToolkitError, system_summary
 
 
-def _confirmation(parser: argparse.ArgumentParser) -> None:
+def _confirm(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--yes", action="store_true",
                         help="Confirm this explicitly destructive operation")
 
@@ -35,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    commands.add_parser("gui", help="Open the Tkinter desktop interface")
     commands.add_parser("system", help="Show OS, Python, elevation, and DISM details")
     commands.add_parser("drivers", help="List staged third-party driver packages")
     devices = commands.add_parser("devices", help="List devices known to PnPUtil")
@@ -42,9 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("mounted-images", help="List DISM-mounted WIM images")
     commands.add_parser("packages", help="List Windows packages")
     commands.add_parser("features", help="List optional Windows features")
-    for name in ("packages", "features"):
-        pass
-    volume_cmd = commands.add_parser("volumes", help="List local storage volumes")
+    commands.add_parser("volumes", help="List local storage volumes")
 
     info = commands.add_parser("image-info", help="List indexes in a WIM/ESD/SWM")
     info.add_argument("image")
@@ -56,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     mount.add_argument("mount_dir")
     mount.add_argument("--read-only", action="store_true")
 
-    unmount = commands.add_parser("unmount", help="Unmount an image")
+    unmount = commands.add_parser("unmount", help="Unmount an image with an explicit action")
     unmount.add_argument("mount_dir")
     action = unmount.add_mutually_exclusive_group(required=True)
     action.add_argument("--commit", action="store_true", help="Save image changes")
@@ -66,8 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("image")
     export.add_argument("index", type=int)
     export.add_argument("destination")
-    export.add_argument("--compression", choices=("max", "fast", "none", "recovery"),
-                        default="max")
+    export.add_argument("--compression", choices=("max", "fast", "none", "recovery"), default="max")
 
     metadata = commands.add_parser("image-set", help="Change a WIM/ESD index name or description")
     metadata.add_argument("image")
@@ -75,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     metadata.add_argument("--name")
     metadata.add_argument("--description")
 
-    split = commands.add_parser("split", help="Split a WIM into install.swm parts")
+    split = commands.add_parser("split", help="Split a WIM into SWM parts")
     split.add_argument("image")
     split.add_argument("output_swm")
     split.add_argument("--part-size-mb", type=int, default=3800)
@@ -84,8 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("first_part")
     merge.add_argument("destination_wim")
     merge.add_argument("index", type=int)
-    merge.add_argument("--compression", choices=("max", "fast", "none", "recovery"),
-                       default="max")
+    merge.add_argument("--compression", choices=("max", "fast", "none", "recovery"), default="max")
 
     driver_add = commands.add_parser("driver-add", help="Install a driver or add it to an offline image")
     driver_add.add_argument("path", help="INF file or folder containing INF files")
@@ -96,7 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
     driver_remove = commands.add_parser("driver-remove", help="Remove a published OEM driver")
     driver_remove.add_argument("published_name", help="Exact name such as oem42.inf")
     driver_remove.add_argument("--force", action="store_true")
-    _confirmation(driver_remove)
+    _confirm(driver_remove)
 
     update_install = commands.add_parser("update-install", help="Install an MSU/CAB online or offline")
     update_install.add_argument("package")
@@ -105,26 +101,22 @@ def build_parser() -> argparse.ArgumentParser:
     update_remove = commands.add_parser("update-remove", help="Remove a package by exact DISM identity")
     update_remove.add_argument("package_name")
     update_remove.add_argument("--image", help="Existing offline image mount directory")
-    _confirmation(update_remove)
+    _confirm(update_remove)
 
     extract = commands.add_parser("update-extract", help="Extract CAB payloads from an MSU")
     extract.add_argument("package")
     extract.add_argument("destination", help="Existing empty directory")
 
-    feature_enable = commands.add_parser("feature-enable", help="Enable a Windows optional feature")
-    feature_enable.add_argument("feature_name")
-    feature_enable.add_argument("--image", help="Existing offline image mount directory")
-    _confirmation(feature_enable)
-
-    feature_disable = commands.add_parser("feature-disable", help="Disable a Windows optional feature")
-    feature_disable.add_argument("feature_name")
-    feature_disable.add_argument("--image", help="Existing offline image mount directory")
-    _confirmation(feature_disable)
+    for command_name, enable in (("feature-enable", True), ("feature-disable", False)):
+        feature = commands.add_parser(command_name, help=f"{'Enable' if enable else 'Disable'} a Windows optional feature")
+        feature.add_argument("feature_name")
+        feature.add_argument("--image", help="Existing offline image mount directory")
+        _confirm(feature)
 
     package_remove = commands.add_parser("package-remove", help="Remove a package by exact DISM identity")
     package_remove.add_argument("package_name")
     package_remove.add_argument("--image", help="Existing offline image mount directory")
-    _confirmation(package_remove)
+    _confirm(package_remove)
 
     commands.add_parser("iso-mount", help="Mount an ISO using Windows PowerShell").add_argument("iso")
     commands.add_parser("iso-unmount", help="Dismount an ISO using Windows PowerShell").add_argument("iso")
@@ -138,46 +130,40 @@ def build_parser() -> argparse.ArgumentParser:
     reg_query = commands.add_parser("registry-query", help="Inspect a key in an offline registry hive")
     reg_query.add_argument("hive")
     reg_query.add_argument("subkey", nargs="?", default="")
-
-    reg_set = commands.add_parser("registry-set", help="Set an offline registry value (exports a backup first)")
+    reg_set = commands.add_parser("registry-set", help="Set a value after saving a binary hive backup")
     reg_set.add_argument("hive")
     reg_set.add_argument("subkey")
     reg_set.add_argument("value_name")
     reg_set.add_argument("value_data")
     reg_set.add_argument("--type", default="REG_SZ",
                          choices=("REG_SZ", "REG_EXPAND_SZ", "REG_DWORD", "REG_QWORD", "REG_MULTI_SZ"))
-    reg_set.add_argument("--backup", required=True)
-    _confirmation(reg_set)
-
-    reg_delete = commands.add_parser("registry-delete", help="Delete an offline registry value (exports a backup first)")
+    reg_set.add_argument("--backup", required=True, help="New .hiv backup file path")
+    _confirm(reg_set)
+    reg_delete = commands.add_parser("registry-delete", help="Delete a value after saving a binary hive backup")
     reg_delete.add_argument("hive")
     reg_delete.add_argument("subkey")
     reg_delete.add_argument("value_name")
-    reg_delete.add_argument("--backup", required=True)
-    _confirmation(reg_delete)
+    reg_delete.add_argument("--backup", required=True, help="New .hiv backup file path")
+    _confirm(reg_delete)
 
-    digest = commands.add_parser("hash", help="Calculate a file checksum")
-    digest.add_argument("file")
-    digest.add_argument("--algorithm", choices=("sha256", "sha1", "md5"), default="sha256")
+    checksum = commands.add_parser("hash", help="Calculate a file checksum")
+    checksum.add_argument("file")
+    checksum.add_argument("--algorithm", choices=("sha256", "sha1", "md5"), default="sha256")
+    search = commands.add_parser("search-files", help="Search a directory tree for a filename pattern")
+    search.add_argument("directory")
+    search.add_argument("pattern", nargs="?", default="*")
+    search.add_argument("--top-level", action="store_true")
 
     return parser
-
-
-def _hash_file(path: str, algorithm: str) -> str:
-    file_path = Path(path).expanduser()
-    if not file_path.is_file():
-        raise ToolkitError(f"File does not exist: {file_path}")
-    digest = hashlib.new(algorithm)
-    with file_path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command == "system":
+        if args.command == "gui":
+            from .gui import launch_gui
+            launch_gui()
+        elif args.command == "system":
             print(json.dumps(system_summary(), indent=2))
         elif args.command == "drivers":
             print(list_driver_packages())
@@ -204,8 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "split":
             print(split_image(args.image, args.output_swm, part_size_mb=args.part_size_mb))
         elif args.command == "merge-swm":
-            print(export_swm_index(args.first_part, args.destination_wim,
-                                   args.index, compression=args.compression))
+            print(export_swm_index(args.first_part, args.destination_wim, args.index,
+                                   compression=args.compression))
         elif args.command == "driver-add":
             print(add_driver(args.path, offline_image=args.image,
                              recursive=not args.no_recurse, force_unsigned=args.force_unsigned))
@@ -216,11 +202,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "update-remove":
             print(remove_update(args.package_name, offline_image=args.image, confirmed=args.yes))
         elif args.command == "update-extract":
-            print("\n".join(str(p) for p in extract_msu_cabs(args.package, args.destination)))
-        elif args.command == "feature-enable":
-            print(change_feature(args.feature_name, enable=True, image=args.image, confirmed=args.yes))
-        elif args.command == "feature-disable":
-            print(change_feature(args.feature_name, enable=False, image=args.image, confirmed=args.yes))
+            print("\\n".join(str(p) for p in extract_msu_cabs(args.package, args.destination)))
+        elif args.command in {"feature-enable", "feature-disable"}:
+            print(change_feature(args.feature_name, enable=args.command == "feature-enable",
+                                 image=args.image, confirmed=args.yes))
         elif args.command == "package-remove":
             print(remove_package(args.package_name, image=args.image, confirmed=args.yes))
         elif args.command == "iso-mount":
@@ -239,7 +224,11 @@ def main(argv: list[str] | None = None) -> int:
             print(delete_offline_value(args.hive, args.subkey, args.value_name,
                                        backup_file=args.backup, confirmed=args.yes))
         elif args.command == "hash":
-            print(_hash_file(args.file, args.algorithm))
+            print(file_hash(args.file, args.algorithm))
+        elif args.command == "search-files":
+            print("\\n".join(str(p) for p in search_files(
+                args.directory, args.pattern, recursive=not args.top_level
+            )))
         return 0
     except (ToolkitError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
