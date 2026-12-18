@@ -21,6 +21,10 @@ The expanded policy list is based primarily on Microsoft Learn's Policy CSP and 
 
 The project does not claim that every registry value is supported by every Windows edition or build. Version guards are conservative, and offline-image testing is still required. See CUSTOMIZATION_SOURCES.md for the research starting points.
 
+## Latest UI fix
+
+- Dark mode now applies its palette after the main GUI is constructed, including classic Tkinter Canvas and Entry widgets, plus Text/Listbox foreground and cursor colors. Panel backgrounds use a softer gray (`#2b3036`) to reduce bright white areas. Light mode is unchanged.
+
 ## Important testing notes
 
 - The customization engine still requires Windows, elevation and a mounted **offline** Windows image.
