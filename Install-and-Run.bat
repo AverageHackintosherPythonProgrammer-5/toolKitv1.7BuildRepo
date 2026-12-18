@@ -5,7 +5,7 @@ title WinToolkit Python 0.5.0 Setup
 
 echo.
 echo ========================================
-echo   WinToolkit Python 0.4.1
+echo   WinToolkit Python 0.5.0
 echo   Setup and launch
 echo ========================================
 echo.
