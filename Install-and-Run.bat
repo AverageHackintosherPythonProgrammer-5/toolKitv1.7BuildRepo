@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title WinToolkit Python 0.4.1 Setup
+title WinToolkit Python 0.5.0 Setup
 
 echo.
 echo ========================================
