@@ -1,0 +1,50 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from python_port.setup_manager import (
+    ADK_INSTALL_ARGUMENTS,
+    Prerequisite,
+    _powershell_quote,
+    load_state,
+    render_report,
+    run_first_start_setup,
+    save_state,
+)
+
+
+class SetupManagerTests(unittest.TestCase):
+    def test_adk_setup_selects_deployment_tools_only(self):
+        self.assertIn("OptionId.DeploymentTools", ADK_INSTALL_ARGUMENTS)
+        self.assertEqual(ADK_INSTALL_ARGUMENTS[0], "/quiet")
+
+    def test_powershell_single_quote_escaping(self):
+        self.assertEqual(_powershell_quote("C:\\Program Files\\O'Brien"), "'C:\\Program Files\\O''Brien'")
+
+    def test_prerequisite_report_marks_required_and_optional_items(self):
+        report = render_report([
+            Prerequisite("DISM", True, True, "C:/Windows/System32/dism.exe"),
+            Prerequisite("Oscdimg", False, False, "ISO creation only"),
+        ])
+        self.assertIn("[OK] DISM", report)
+        self.assertIn("[OPTIONAL] Oscdimg", report)
+
+    def test_setup_state_round_trips(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "bootstrap.json"
+            save_state({"first_run_setup_version": "0.3.0"}, target)
+            self.assertEqual(load_state(target)["first_run_setup_version"], "0.3.0")
+
+    def test_first_start_setup_runs_once_per_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "bootstrap.json"
+            with patch("python_port.setup_manager.state_file", return_value=target), \
+                 patch("python_port.setup_manager.run_setup", return_value="Setup complete") as setup:
+                self.assertEqual(run_first_start_setup(), "Setup complete")
+                self.assertIsNone(run_first_start_setup())
+                setup.assert_called_once_with(parent=None)
+
+
+if __name__ == "__main__":
+    unittest.main()
