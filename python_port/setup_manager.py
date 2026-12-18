@@ -311,7 +311,7 @@ def run_setup(*, parent: Any = None, install_adk: bool | None = None,
     report = render_report(detect_prerequisites())
     adk = next((item for item in detect_prerequisites()
                 if item.name == "Oscdimg (Windows ADK)"), None)
-    if adk and not adk.available:
+    if is_windows() and adk and not adk.available:
         should_install = install_adk
         if should_install is None and parent is not None:
             from tkinter import messagebox
