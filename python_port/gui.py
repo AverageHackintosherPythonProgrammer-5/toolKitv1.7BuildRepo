@@ -20,6 +20,7 @@ from .maintenance import iso_dismount, iso_mount, volumes
 from .registry import query_offline_hive
 from .updates import install_update, remove_update
 from .unattend import UnattendConfig, import_unattend, save_config_json, write_unattend
+from .setup_manager import run_first_start_setup, run_setup
 from .windows import ToolkitError, system_summary
 from .wim_ops import export_swm_index, set_image_metadata, split_image
 
@@ -112,6 +113,16 @@ class ToolkitGUI:
         ttk.Button(parent, text=text, command=invoke).grid(row=row, column=0,
                                                            sticky="w", pady=5, padx=(0, 8))
 
+
+    def _setup_components(self) -> None:
+        try:
+            result = run_setup(parent=self.root)
+            self._log(result)
+            self.status.set("Prerequisite check complete")
+        except Exception as exc:
+            self._log(f"[Setup] ERROR: {exc}")
+            messagebox.showerror("WinToolkit setup", str(exc), parent=self.root)
+
     def _dashboard(self) -> None:
         frame = self._tab("Overview")
         ttk.Label(frame, text="WinToolkit Python", font=("Segoe UI", 20, "bold")).pack(anchor="w")
@@ -120,6 +131,8 @@ class ToolkitGUI:
         ttk.Label(frame, text="System summary", font=("Segoe UI", 11, "bold")).pack(anchor="w")
         ttk.Button(frame, text="Refresh system information",
                    command=lambda: self._run("System information", system_summary)).pack(anchor="w", pady=8)
+        ttk.Button(frame, text="Check / install prerequisites",
+                   command=self._setup_components).pack(anchor="w", pady=4)
         ttk.Label(frame, text=(
             "Windows servicing operations use the Microsoft DISM, PnPUtil, PowerShell and ADK tools.\n"
             "The application does not silently elevate itself. Open it from an elevated terminal for\n"
@@ -294,5 +307,15 @@ class ToolkitGUI:
 
 def launch_gui() -> None:
     root = tk.Tk()
+    root.withdraw()
+    try:
+        setup_result = run_first_start_setup(parent=root)
+        if setup_result:
+            messagebox.showinfo("WinToolkit first-run setup", setup_result, parent=root)
+    except Exception as exc:
+        # A missing optional installer must not prevent the rest of the GUI
+        # from opening. The Overview tab keeps a retry button.
+        messagebox.showerror("WinToolkit setup", str(exc), parent=root)
     ToolkitGUI(root)
+    root.deiconify()
     root.mainloop()
