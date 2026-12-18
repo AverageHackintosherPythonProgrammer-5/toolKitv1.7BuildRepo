@@ -3,3 +3,13 @@
 ################################################################################
 
 /WTK1/.vs/WinToolkit_v1/v15/Server/sqlite3
+
+# Python port
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
