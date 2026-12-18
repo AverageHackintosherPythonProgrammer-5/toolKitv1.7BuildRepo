@@ -128,7 +128,7 @@ The port includes a generator based on the original unattended creator. Start wi
 py -3 -m python_port unattend-create python_port\unattend.example.json D:\output\Autounattend.xml
 ```
 
-The desktop interface also has an **Unattended** tab for common setup settings. Advanced local account and password fields are available through JSON. **Windows Setup answer files can contain plaintext passwords.** Store the file securely and remove it from the USB/DVD after installation. The generator refuses to overwrite an existing XML file unless `--overwrite` is supplied.
+Existing answer files can be imported into editable JSON settings with `unattend-import`. The desktop interface also has an **Unattended** tab for common setup settings. Advanced local account and password fields are available through JSON. **Windows Setup answer files can contain plaintext passwords.** Store the file securely and remove it from the USB/DVD after installation. The generator refuses to overwrite an existing XML file unless `--overwrite` is supplied.
 
 ## ISO creation
 
