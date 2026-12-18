@@ -46,7 +46,7 @@ py -3 -m python_port --help
 
 ## First launch and setup
 
-On the first desktop launch, WinToolkit checks its prerequisites. If pip, setuptools 68+ or wheel are missing, it installs them for the current Python interpreter. If Oscdimg is missing, it asks whether to download the official Microsoft Windows ADK setup and install **Deployment Tools only**. The download is checked for a valid Microsoft Authenticode signature before the installer is started. Windows may show a UAC prompt.
+On the first application launch (CLI or desktop), WinToolkit checks its prerequisites. If pip, setuptools 68+ or wheel are missing, it installs them for the current Python interpreter. If Oscdimg is missing, an interactive terminal asks whether to download the official Microsoft Windows ADK setup and install **Deployment Tools only**. When launched from a non-interactive shell, that optional prompt is deferred until the first GUI launch. The download is checked for a valid Microsoft Authenticode signature before the installer is started. Windows may show a UAC prompt.
 
 The ADK is optional for most functions; it is needed for ISO creation. The Windows PE add-on, Visual Studio C++ Build Tools and unrelated ADK components are not installed. The Python port has no compiled third-party extensions.
 
