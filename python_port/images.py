@@ -27,8 +27,7 @@ def _image_info_args(path: Path) -> list[str]:
 
 def image_info(image: str | Path) -> str:
     require_windows()
-    path = validate_image(image)
-    return dism(*_image_info_args(path)).stdout.strip()
+    return dism(*_image_info_args(validate_image(image))).stdout.strip()
 
 
 def image_index_info(image: str | Path, index: int) -> str:
@@ -53,6 +52,8 @@ def mount_image(image: str | Path, index: int, mount_dir: str | Path,
     if index < 1:
         raise ToolkitError("Image index must be 1 or greater.")
     path = validate_image(image)
+    if path.suffix.lower() != ".wim":
+        raise ToolkitError("DISM mounting currently supports WIM files only. Export an ESD/SWM index to WIM first.")
     mount = Path(mount_dir).expanduser().resolve()
     if not mount.exists():
         raise ToolkitError(f"Mount directory must already exist: {mount}")
@@ -62,8 +63,6 @@ def mount_image(image: str | Path, index: int, mount_dir: str | Path,
         raise ToolkitError(f"Mount directory must be empty: {mount}")
     args = ["/Mount-Image", f"/ImageFile:{path}", f"/Index:{index}",
             f"/MountDir:{mount}"]
-    if path.suffix.lower() == ".swm":
-        args.append(f"/SWMFile:{path.with_name(path.stem + '*.swm')}")
     if read_only:
         args.append("/ReadOnly")
     return dism(*args, timeout=60 * 60).stdout.strip()
@@ -94,6 +93,8 @@ def export_image(image: str | Path, index: int, destination: str | Path,
         raise ToolkitError("Destination must be a file path, not a directory.")
     if target.suffix.lower() not in {".wim", ".esd"}:
         raise ToolkitError("Destination extension must be .wim or .esd.")
+    if target.suffix.lower() == ".esd" and compression != "recovery":
+        raise ToolkitError("Use --compression recovery when exporting to an .esd file.")
     if not target.parent.is_dir():
         raise ToolkitError(f"Destination folder does not exist: {target.parent}")
     if target.exists():
