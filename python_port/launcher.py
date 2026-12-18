@@ -1,4 +1,4 @@
-"""Safe GUI entry point with a helpful message when Tkinter is unavailable."""
+"""GUI launcher with an explicit Release/Debug choice before the main window."""
 from __future__ import annotations
 
 import importlib.util
@@ -14,5 +14,10 @@ def launch_gui() -> None:
             file=sys.stderr,
         )
         raise SystemExit(2)
+
+    from . import gui_enhancements
+    gui_enhancements.LAUNCH_MODE = gui_enhancements.choose_launch_mode()
+    gui_enhancements.install()
+
     from .gui import launch_gui as _launch
     _launch()
