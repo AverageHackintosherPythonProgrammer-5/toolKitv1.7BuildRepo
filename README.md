@@ -1,4 +1,4 @@
-# WinToolkit Python v0.3.0
+# WinToolkit Python v0.3.1
 
 A Python-based Windows image-servicing and maintenance toolkit. This is the minimal runtime source package; it excludes the original C# project and development-only files.
 
@@ -6,10 +6,10 @@ A Python-based Windows image-servicing and maintenance toolkit. This is the mini
 
 **You don't need Git or Visual Studio.**
 
-1. Download this branch as a ZIP: [Download WinToolkit Python v0.3.0](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/archive/refs/heads/python-runtime-v0.3.0.zip).
+1. Download this branch as a ZIP: [Download WinToolkit Python v0.3.1](https://github.com/AverageHackintosherPythonProgrammer-5/toolKitv1.7BuildRepo/archive/refs/heads/python-runtime-v0.3.1.zip).
 2. Right-click the ZIP and choose **Extract All**.
 3. Open the extracted folder. You should see `Install-and-Run.bat` and `pyproject.toml` together.
-4. Double-click `Install-and-Run.bat`. It installs the package and starts the GUI.
+4. Double-click `Install-and-Run.bat`. It installs the package and starts the GUI. The GUI now appears before first-run setup, and any ADK prompt is shown after the main window is ready.
 
 If Windows reports that Python is missing, install Python 3.10 or newer from [python.org](https://www.python.org/downloads/windows/). Keep the Python launcher and Tcl/Tk options enabled during installation. Then double-click the batch file again.
 
