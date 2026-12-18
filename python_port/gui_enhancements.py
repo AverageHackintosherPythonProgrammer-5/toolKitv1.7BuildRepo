@@ -100,7 +100,7 @@ def choose_launch_mode() -> str:
 
 def _palette(root: tk.Tk, mode: str) -> None:
     dark = mode == "Dark"
-    bg, panel, fg = ("#17191c", "#22262b", "#f1f3f5") if dark else ("#f4f6f8", "#ffffff", "#20252b")
+    bg, panel, fg = ("#17191c", "#2b3036", "#f1f3f5") if dark else ("#f4f6f8", "#ffffff", "#20252b")
     muted = "#b8c0ca" if dark else "#59636e"
     accent = "#4f8cff"
     root.configure(background=bg)
@@ -134,14 +134,18 @@ def _palette(root: tk.Tk, mode: str) -> None:
 
 def _walk_apply(widget: tk.Misc, dark: bool) -> None:
     bg = "#17191c" if dark else "#f4f6f8"
-    panel = "#22262b" if dark else "#ffffff"
+    panel = "#2b3036" if dark else "#ffffff"
     fg = "#f1f3f5" if dark else "#20252b"
     try:
         if isinstance(widget, (tk.Frame, tk.LabelFrame)):
             widget.configure(background=bg)
         elif isinstance(widget, tk.Label):
             widget.configure(background=bg, foreground=fg)
-        elif isinstance(widget, (tk.Text, tk.Listbox)):
+        elif isinstance(widget, (tk.Text, tk.Listbox, tk.Canvas)):
+            widget.configure(background=panel, foreground=fg)
+            if isinstance(widget, (tk.Text, tk.Listbox)):
+                widget.configure(insertbackground=fg)
+        elif isinstance(widget, tk.Entry):
             widget.configure(background=panel, foreground=fg, insertbackground=fg)
     except tk.TclError:
         pass
@@ -166,6 +170,9 @@ def install() -> None:
             pass
         _palette(root, mode)
         original_init(self, root)
+        # Recolor classic Tk widgets too; ttk styles alone leave Canvas and
+        # some entry/log surfaces bright white in Dark mode.
+        _walk_apply(root, dark=(mode == "Dark"))
         if settings.get("compact_layout"):
             root.geometry("900x650")
         self._wt_settings = settings
