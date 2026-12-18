@@ -19,7 +19,7 @@ from .iso import create_iso
 from .maintenance import iso_dismount, iso_mount, volumes
 from .registry import query_offline_hive
 from .updates import install_update, remove_update
-from .unattend import UnattendConfig, write_unattend
+from .unattend import UnattendConfig, import_unattend, save_config_json, write_unattend
 from .windows import ToolkitError, system_summary
 from .wim_ops import export_swm_index, set_image_metadata, split_image
 
@@ -263,6 +263,24 @@ class ToolkitGUI:
             return write_unattend(config, output.get())
 
         self._button(frame, 12, "Create Autounattend.xml", create_answer_file)
+
+        def import_answer_file() -> Path:
+            source = filedialog.askopenfilename(
+                parent=self.root, title="Select Autounattend.xml",
+                filetypes=[("XML answer file", "*.xml"), ("All files", "*.*")]
+            )
+            if not source:
+                raise ToolkitError("No answer file selected.")
+            config = import_unattend(source)
+            destination = filedialog.asksaveasfilename(
+                parent=self.root, title="Save editable JSON settings",
+                defaultextension=".json", filetypes=[("JSON config", "*.json")]
+            )
+            if not destination:
+                raise ToolkitError("No JSON destination selected.")
+            return save_config_json(config, destination)
+
+        self._button(frame, 13, "Import XML to editable JSON", import_answer_file)
 
     def _registry(self) -> None:
         frame = self._tab("Offline Registry")
