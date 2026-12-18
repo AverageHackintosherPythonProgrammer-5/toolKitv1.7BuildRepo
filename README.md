@@ -34,7 +34,7 @@ wintoolkit-py --help
 wintoolkit-py-gui
 ```
 
-On the first GUI launch, WinToolkit checks its prerequisites, installs missing Python packaging tools, and offers to install Microsoft's ADK Deployment Tools if Oscdimg is missing. The installer is downloaded from Microsoft, its Authenticode signature is validated, and UAC approval is requested for installation.
+On the first application launch, WinToolkit checks its prerequisites and installs missing Python packaging tools. It offers Microsoft's ADK Deployment Tools if Oscdimg is missing; non-interactive CLI runs defer that optional prompt until the GUI opens. The installer is downloaded from Microsoft, its Authenticode signature is validated, and UAC approval is requested for installation.
 
 To check again later:
 
