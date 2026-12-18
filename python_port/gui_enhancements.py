@@ -134,14 +134,21 @@ def install() -> None:
     """Install preferences on the existing Tkinter GUI without replacing toolkit actions."""
     from .gui import ToolkitGUI
     original_init = ToolkitGUI.__init__
+    original_button = ToolkitGUI._button
 
     def enhanced_init(self, root: tk.Tk) -> None:
         settings = load_settings()
         mode = str(settings.get("theme", "Auto"))
         if mode == "Auto":
             mode = detect_windows_app_mode()
+        try:
+            root.tk.call("tk", "scaling", float(settings.get("ui_scale", 1.0)))
+        except (tk.TclError, ValueError, TypeError):
+            pass
         _palette(root, mode)
         original_init(self, root)
+        if settings.get("compact_layout"):
+            root.geometry("900x650")
         self._wt_settings = settings
         self._wt_theme_mode = mode
         self._wt_theme_var = tk.StringVar(value=str(settings.get("theme", "Auto")))
@@ -153,10 +160,20 @@ def install() -> None:
         if hasattr(self, "custom_debug"):
             self.custom_debug.set("debug" if LAUNCH_MODE == "debug" else "normal")
         self._add_settings_tab()
+        self.status.set(f"Ready · {LAUNCH_MODE.title()} mode · {mode} theme")
+        self._log(f"WinToolkit {LAUNCH_MODE.title()} mode started. Theme: {mode}.")
         if not self._wt_output_var.get():
             self.output.pack_forget()
 
     ToolkitGUI.__init__ = enhanced_init
+
+    def preference_aware_button(self, parent, row, text, action, *, confirm=None):
+        settings = getattr(self, "_wt_settings", {})
+        if not settings.get("confirm_actions", True):
+            confirm = None
+        return original_button(self, parent, row, text, action, confirm=confirm)
+
+    ToolkitGUI._button = preference_aware_button
 
     def add_settings_tab(self) -> None:
         frame = self._tab("Settings")
