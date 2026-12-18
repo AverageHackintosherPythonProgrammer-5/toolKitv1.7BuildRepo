@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -36,18 +37,21 @@ class SetupManagerTests(unittest.TestCase):
             save_state({"first_run_setup_version": "0.3.0"}, target)
             self.assertEqual(load_state(target)["first_run_setup_version"], "0.3.0")
 
-
     def test_noninteractive_first_run_defers_adk_prompt_until_gui(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "bootstrap.json"
             setup_result = "Build tools ready"
-            with patch("python_port.setup_manager.state_file", return_value=target), \\
-                 patch("python_port.setup_manager.is_windows", return_value=True), \\
-                 patch("python_port.setup_manager.sys.stdin.isatty", return_value=False), \\
-                 patch("python_port.setup_manager.detect_prerequisites", return_value=[
-                     Prerequisite("Oscdimg (Windows ADK)", False, False, "ISO creation")
-                 ]), \\
-                 patch("python_port.setup_manager.run_setup", return_value=setup_result) as setup:
+            with ExitStack() as stack:
+                stack.enter_context(patch("python_port.setup_manager.state_file", return_value=target))
+                stack.enter_context(patch("python_port.setup_manager.is_windows", return_value=True))
+                stack.enter_context(patch("python_port.setup_manager.sys.stdin.isatty", return_value=False))
+                stack.enter_context(patch(
+                    "python_port.setup_manager.detect_prerequisites",
+                    return_value=[Prerequisite("Oscdimg (Windows ADK)", False, False, "ISO creation")]
+                ))
+                setup = stack.enter_context(patch(
+                    "python_port.setup_manager.run_setup", return_value=setup_result
+                ))
                 self.assertEqual(run_first_start_setup(), setup_result)
                 self.assertTrue(load_state(target)["adk_prompt_deferred"])
                 gui_parent = object()
