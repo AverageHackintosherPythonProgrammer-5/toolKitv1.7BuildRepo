@@ -8,7 +8,7 @@ version = "0.3.0"
 description = "Python continuation of WinToolkit Windows image and maintenance utilities"
 readme = "python_port/README.md"
 requires-python = ">=3.10"
-license = { text = "GPL-3.0-or-later" }
+license = { text = "GPL-3.0" }
 dependencies = []
 
 [project.scripts]
