@@ -229,6 +229,7 @@ class ToolkitGUI:
                                   + "? Registry hive backups will be saved in WinToolkit-Backups.",
                                   parent=self.root):
             return
+        debug_mode = self.custom_debug.get() == "debug"
         self.custom_start.configure(bg="#188038", state="disabled")
         self.custom_state.set("Working... Please keep this window open.")
         self.status.set("Applying selected customizations...")
@@ -236,7 +237,7 @@ class ToolkitGUI:
         def worker() -> None:
             try:
                 result = apply_customizations(image_root, selected, wallpaper,
-                                             debug=self.custom_debug.get() == "debug")
+                                             debug=debug_mode)
                 self.root.after(0, lambda: self._customization_finished(result, None))
             except Exception as exc:
                 self.root.after(0, lambda err=exc: self._customization_finished(None, err))
