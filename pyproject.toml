@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "wintoolkit-python"
-version = "0.2.0"
+version = "0.3.0"
 description = "Python continuation of WinToolkit Windows image and maintenance utilities"
 readme = "python_port/README.md"
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ dependencies = []
 
 [project.scripts]
 wintoolkit-py = "python_port.cli:main"
-wintoolkit-py-gui = "python_port.gui:launch_gui"
+wintoolkit-py-gui = "python_port.launcher:launch_gui"
 
 [tool.setuptools]
 packages = ["python_port"]
