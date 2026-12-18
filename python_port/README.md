@@ -200,4 +200,4 @@ The tests cover argument handling, safe subprocess invocation, hashing and basic
 
 ## License and source
 
-The original repository contains the GNU General Public License v3. This port is intended to remain GPL-3.0-or-later. Review the repository's `LICENSE` before redistribution. The original C# source is retained as the feature and behavior reference.
+The original repository contains the GNU General Public License v3. This port is licensed under GPL-3.0. Review the repository's `LICENSE` before redistribution. The original C# source is retained as the feature and behavior reference.
