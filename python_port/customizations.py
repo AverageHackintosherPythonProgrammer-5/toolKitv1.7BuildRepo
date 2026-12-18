@@ -219,7 +219,9 @@ def apply_customizations(image_root: str | Path, selected_ids: list[str],
                 results.append(f"DEBUG: HKLM\\{loaded[tweak.hive].split(chr(92), 1)[-1]}\\{tweak.subkey}\\{tweak.name} ({tweak.kind})")
         if wallpaper:
             source = Path(wallpaper).expanduser().resolve()
-            if build is not None and build > 7601:
+            if build is None:
+                skipped.append("Windows 7 logon wallpaper skipped: could not identify the target Windows build safely.")
+            elif build > 7601:
                 skipped.append(f"Windows 7 logon wallpaper skipped: target looks like {product} build {build}, not Windows 7.")
             elif not source.is_file() or source.suffix.lower() not in {".jpg", ".jpeg"}:
                 skipped.append("Logon wallpaper skipped: choose an existing JPG/JPEG file.")
