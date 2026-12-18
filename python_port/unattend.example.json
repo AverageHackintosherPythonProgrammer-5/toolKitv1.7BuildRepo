@@ -1,0 +1,38 @@
+{
+  "architecture": "both",
+  "accept_eula": true,
+  "product_key": "",
+  "skip_auto_activation": false,
+  "computer_name": "WIN-CLIENT",
+  "time_zone": "Egypt Standard Time",
+  "owner": "Owner",
+  "organization": "",
+  "network_location": "Home",
+  "protect_your_pc": 1,
+  "hide_wireless_setup": true,
+  "admin_password": "",
+  "autologon_user": "",
+  "autologon_password": "",
+  "logon_count": 1,
+  "profiles_directory": "",
+  "program_data": "",
+  "color_depth": 32,
+  "horizontal_resolution": 1920,
+  "vertical_resolution": 1080,
+  "refresh_rate": 60,
+  "manufacturer": "",
+  "model": "",
+  "support_hours": "",
+  "support_phone": "",
+  "support_url": "",
+  "logo": "",
+  "local_accounts": [
+    {
+      "username": "LocalUser",
+      "password": "",
+      "display_name": "Local User",
+      "group": "Users",
+      "description": "Local account created during setup"
+    }
+  ]
+}
